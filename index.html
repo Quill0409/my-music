@@ -41,10 +41,10 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#171820f2;border
 <section class="view active" id="library">
 <div class="card now-playing"><div class="cover" id="mainCover"><span class="note">♫</span></div><div class="details"><div class="section-title">NOW PLAYING</div><h2 id="mainTitle">曲が選択されていません</h2><p id="mainArtist">アーティスト</p><p id="mainAlbum">アルバム</p></div></div>
 <div class="card">
-<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><label class="btn primary" for="folderPicker">📁 音楽フォルダを選ぶ</label><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px">音楽フォルダを選ぶだけ。曲のアップロードやコピーはしません。</div>
-<div id="trackList"><div class="empty">「音声フォルダを開く」から<br>File → 音声 を選択してください。</div></div>
+<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 音楽フォルダを開く</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px">フォルダの場所を記憶します。音源はスマホ内から直接再生し、アップロードやコピーはしません。</div>
+<div id="trackList"><div class="empty">「音楽フォルダを開く」から、最初に File → 音声 を指定してください。</div></div>
 </div>
-<div class="card"><div class="section-title">使い方</div><p class="hint">「音楽フォルダを選ぶ」を押して File → 音声 を選択してください。選んだ音源はスマホ内から直接再生します。サーバーへのアップロードや別フォルダへのコピーは行いません。ページを開き直した場合は、もう一度フォルダを選んでください。</p></div>
+<div class="card"><div class="section-title">使い方</div><p class="hint">最初に「音楽フォルダを開く」から File → 音声 を指定してください。フォルダの場所を記憶し、次回からは記憶したフォルダへのアクセスを再開します。Android版Chromeでは、起動後にアクセス許可が必要な場合があります。曲の音源は再生時にスマホ内から直接読み込み、サーバーへのアップロードやコピーは行いません。</p></div>
 </section>
 <section class="view" id="playlists">
 <div class="card"><div class="row between"><div class="section-title">PLAYLISTS</div><button class="btn primary" id="newPlaylist">＋ 新規作成</button></div><div id="playlistList"><div class="empty">プレイリストはまだありません。</div></div></div>
@@ -230,7 +230,21 @@ function renderLyrics(){const v=$('#lyricsView');if(!lyricRows.length){v.innerHT
 function syncLyrics(){if(!lyricRows.length)return;let idx=-1;for(let i=0;i<lyricRows.length;i++){if(lyricRows[i].time<=audio.currentTime)idx=i;else break}const els=$$('.lyric-line');els.forEach((e,i)=>e.classList.toggle('current',i===idx));if(idx>=0){const el=els[idx];if(el&&!el.dataset.userScroll)el.scrollIntoView({block:'center',behavior:'smooth'})}}
 function $$(s){return [...document.querySelectorAll(s)]}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view))}));
-$('#folderPicker').addEventListener('change',e=>{if(e.target.files.length){userSelectedFiles=true;$('#folderStatus').textContent='選択した音楽フォルダを読み込んでいます…';addFiles(e.target.files)}e.target.value=''});
+$('#folderButton').addEventListener('click',async()=>{
+  if('showDirectoryPicker' in window){
+    await openRememberedFolder();
+  }else{
+    $('#folderPicker').click();
+  }
+});
+$('#folderPicker').addEventListener('change',e=>{
+  if(e.target.files.length){
+    userSelectedFiles=true;
+    $('#folderStatus').textContent='選択した音楽フォルダを確認しています…';
+    addFiles(e.target.files);
+  }
+  e.target.value='';
+});
 $('#trackList').addEventListener('click',e=>{const sh=e.target.closest('[data-shuffle-album]');if(sh){e.preventDefault();const [artist,album]=sh.dataset.shuffleAlbum.split('|||');startShuffle(tracks.filter(t=>t.artist===artist&&t.album===album),'「'+album+'」');return}const b=e.target.closest('[data-play]');if(b)playId(b.dataset.play)});
 $('#shuffleAll').addEventListener('click',()=>startShuffle(tracks,'全曲'));
 $('#miniPlay').addEventListener('click',()=>{if(!audio.src){if(tracks[0])setCurrent(tracks[0]);return}if(audio.paused){audio.play();$('#miniPlay').textContent='Ⅱ'}else{audio.pause();$('#miniPlay').textContent='▶'}});
@@ -247,6 +261,6 @@ $('#lrcPicker').addEventListener('change',async e=>{const f=e.target.files[0];if
 $('#saveLyrics').addEventListener('click',()=>{if(!currentId){alert('先に曲を再生してください。');return}loadLyrics($('#lyricsText').value);alert('歌詞を保存しました。')});
 $('#lyricsView').addEventListener('click',e=>{const l=e.target.closest('[data-time]');if(l)audio.currentTime=Number(l.dataset.time)});
 audio.addEventListener('loadedmetadata',()=>{});
-(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;playlists=JSON.parse(localStorage.getItem('my-playlists')||'[]');lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderPlaylists();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
+(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;playlists=JSON.parse(localStorage.getItem('my-playlists')||'[]');lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderPlaylists();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});await restoreRememberedFolder()})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
 </script>
 </body></html>
