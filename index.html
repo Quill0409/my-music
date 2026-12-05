@@ -185,42 +185,57 @@ function renderTracks(){
   }).join('');
 }
 async function addFiles(files){
-  const audioFiles=[...files].filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|flac|ogg)$/i.test(f.name));
-  tracks=[];
-  renderTracks();
+  const uniqueFiles=new Map();
+  for(const f of files){
+    if(!(f.type.startsWith('audio/')||/\.(mp3|m4a|aac|wav|flac|ogg)$/i.test(f.name)))continue;
+    const path=f.musicPath||f.webkitRelativePath||f.name;
+    if(!uniqueFiles.has(path))uniqueFiles.set(path,f);
+  }
+  const audioFiles=[...uniqueFiles.values()];
   if(!audioFiles.length){
-    $('#trackList').innerHTML='<div class="empty">このフォルダに音声ファイルが見つかりませんでした。</div>';
-    $('#trackCount').textContent='0曲';
+    $('#folderStatus').textContent='このフォルダに音声ファイルが見つかりませんでした。';
     return;
   }
-  // 曲名だけはMP3のID3タグから取得。アーティスト/アルバムは従来どおりフォルダ名を使用。
+  $('#folderStatus').textContent='保存済みの曲情報を確認しています…';
+  const cachedRows=await getAll();
+  const cache=new Map(cachedRows.map(t=>[t.id,t]));
+  const nextTracks=[];
   const batchSize=24;
   for(let start=0;start<audioFiles.length;start+=batchSize){
     const batch=audioFiles.slice(start,start+batchSize);
     const parsed=await Promise.all(batch.map(async(f)=>{
+      const path=f.musicPath||f.webkitRelativePath||f.name;
+      const index=audioFiles.indexOf(f);
+      const id=path+'#'+index;
+      const old=cache.get(id);
+      if(old&&old.path===path&&old.size===f.size&&old.lastModified===f.lastModified){
+        return {...old,blob:f};
+      }
       const folder=folderInfo(f);
       let title=folder.name;
       if(/\.mp3$/i.test(f.name)){
         try{const tags=await readAudioTags(f);if(tags.name&&tags.name.trim())title=tags.name.trim()}catch(err){console.warn('曲名タグ読み込み失敗:',f.name,err)}
       }
-      return {
-        id:(f.musicPath||f.webkitRelativePath||f.name)+'#'+audioFiles.indexOf(f),
-        name:title,
-        fileName:folder.name,
+      const record={
+        id,path,name:title,fileName:folder.name,
         artist:folder.artist||'アーティスト不明',
         album:folder.album||'アルバム不明',
-        blob:f,
-        added:Date.now()
+        size:f.size,lastModified:f.lastModified||0,
+        added:old?.added||Date.now()
       };
+      await saveTrack(record);
+      return {...record,blob:f};
     }));
-    tracks.push(...parsed);
-    $('#trackCount').textContent=tracks.length+' / '+audioFiles.length+'曲 読み込み中';
-    renderTracks();
+    nextTracks.push(...parsed);
+    $('#trackCount').textContent=nextTracks.length+' / '+audioFiles.length+'曲 確認中';
+    $('#folderStatus').textContent='曲情報を端末に保存しています… '+nextTracks.length+' / '+audioFiles.length+'曲';
   }
+  tracks=nextTracks;
+  renderTracks();
   $('#trackCount').textContent=tracks.length+'曲';
-  $('#folderStatus').textContent='曲名はMP3タグ、アーティスト名・アルバム名はフォルダ名から表示しています。';
+  $('#folderStatus').textContent=tracks.length+'曲の情報を端末に保存しました。次回は変更された曲だけ確認します。';
 }
-function setCurrent(t){if(!t)return;if(currentUrl)URL.revokeObjectURL(currentUrl);currentId=t.id;currentUrl=URL.createObjectURL(t.blob);audio.src=currentUrl;audio.play().catch(()=>{});$('#miniTitle').textContent=t.name;$('#miniArtist').textContent=t.artist+' ・ '+(t.album||'アルバム不明');$('#mainTitle').textContent=t.name;$('#mainArtist').textContent=t.artist;$('#mainAlbum').textContent=t.album||'アルバム不明';$('#mainCover').innerHTML=t.coverUrl?'<img src="'+t.coverUrl+'" alt="アルバムジャケット">':'<span class="note">♫</span>';$('#miniPlay').textContent='Ⅱ';$('#lyricsText').value=lyricFor[t.id]||'';lyricRows=parseLrc(lyricFor[t.id]||'');renderLyrics()}
+function setCurrent(t){if(!t)return;if(!t.blob){$('#folderStatus').textContent='再生するには、記憶した音楽フォルダへのアクセスを許可してください。';return}if(currentUrl)URL.revokeObjectURL(currentUrl);currentId=t.id;currentUrl=URL.createObjectURL(t.blob);audio.src=currentUrl;audio.play().catch(()=>{});$('#miniTitle').textContent=t.name;$('#miniArtist').textContent=t.artist+' ・ '+(t.album||'アルバム不明');$('#mainTitle').textContent=t.name;$('#mainArtist').textContent=t.artist;$('#mainAlbum').textContent=t.album||'アルバム不明';$('#mainCover').innerHTML=t.coverUrl?'<img src="'+t.coverUrl+'" alt="アルバムジャケット">':'<span class="note">♫</span>';$('#miniPlay').textContent='Ⅱ';$('#lyricsText').value=lyricFor[t.id]||'';lyricRows=parseLrc(lyricFor[t.id]||'');renderLyrics()}
 function playId(id){const t=tracks.find(x=>x.id===id);if(t){playQueue=[];queueIndex=-1;setCurrent(t)}}
 function shuffleList(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startShuffle(list,label){if(!list.length)return;playQueue=shuffleList(list).map(t=>t.id);queueIndex=0;$('#folderStatus').textContent=label+'：'+list.length+'曲をシャッフル再生します。';const first=tracks.find(t=>t.id===playQueue[0]);if(first)setCurrent(first)}
