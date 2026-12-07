@@ -80,11 +80,12 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 <header><strong>MY MUSIC</strong><span>YOUR MUSIC, YOUR WAY</span></header>
 <main>
 <nav class="tabs">
-<button class="tab active" data-view="library">ライブラリ</button>
+<button class="tab active" data-view="player">再生画面</button>
+<button class="tab" data-view="library">ライブラリ</button>
 <button class="tab" data-view="playlists">プレイリスト</button>
 <button class="tab" data-view="lyrics">歌詞</button>
 </nav>
-<section class="view active" id="library">
+<section class="view active" id="player">
 <div class="card hero-player">
 <div class="section-title" style="text-align:center">NOW PLAYING</div>
 <div class="main-lyrics" id="mainLyrics"><div class="empty">曲を再生すると、ここに歌詞が表示されます。</div></div>
@@ -101,6 +102,8 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 </div>
 <div class="volume-row"><span>🔈</span><input id="volumeControl" type="range" min="0" max="1" step="0.01" value="1" aria-label="音量"><span>🔊</span></div>
 </div>
+</section>
+<section class="view" id="library">
 <div class="card">
 <div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
 <div id="trackList"><div class="empty">「音楽フォルダを開く」から、最初に File → 音声 を指定してください。</div></div>
