@@ -351,7 +351,7 @@ function playId(id){const t=tracks.find(x=>x.id===id);if(t){playQueue=[];queueIn
 function shuffleList(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startShuffle(list,label){if(!list.length)return;playQueue=shuffleList(list).map(t=>t.id);queueIndex=0;$('#folderStatus').textContent=label+'：'+list.length+'曲をシャッフル再生します。';const first=tracks.find(t=>t.id===playQueue[0]);if(first)setCurrent(first)}
 function move(step){if(!tracks.length)return;if(playQueue.length){queueIndex=(queueIndex+step+playQueue.length)%playQueue.length;const t=tracks.find(x=>x.id===playQueue[queueIndex]);if(t)setCurrent(t);return}let i=tracks.findIndex(x=>x.id===currentId);i=(i+step+tracks.length)%tracks.length;setCurrent(tracks[i])}
-function parseLrc(text){return text.split(/\r?\n/).flatMap(line=>{const m=[...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];const content=line.replace(/\[[^\]]+\]/g,'').trim();return m.map(x=>({time:Number(x[1])*60+Number(x[2])+Number('0.'+(x[3]||'0')),text:content}))}).sort((a,b)=>a.time-b.time)}
+function parseLrc(text){const rows=text.split(/\r?\n/).flatMap(line=>{const m=[...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];const content=line.replace(/\[[^\]]+\]/g,'').trim();return m.map(x=>({time:Number(x[1])*60+Number(x[2])+Number('0.'+(x[3]||'0')),text:content}))}).sort((a,b)=>a.time-b.time);return rows.length?rows:text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((text)=>({time:0,text}))}
 function decodeLrcBuffer(buffer){
   const bytes=new Uint8Array(buffer);
   try{
@@ -383,6 +383,28 @@ function saveLyricsForTrack(trackId,text){
     renderLyrics();
     renderMainLyrics();
   }
+}
+async function fetchAutoLyrics(){
+  const id=currentId;
+  if(!id||lyricFor[id]||audio.readyState<1)return;
+  const t=tracks.find(x=>x.id===id);
+  if(!t||!t.name||!t.artist)return;
+  const duration=Math.round(audio.duration||0);
+  if(!duration)return;
+  $('#folderStatus').textContent='歌詞データベースを検索しています…';
+  try{
+    const params=new URLSearchParams({track_name:t.name,artist_name:t.artist,album_name:t.album||'',duration:String(duration)});
+    const response=await fetch('https://lrclib.net/api/get?'+params.toString(),{headers:{'Lrclib-Client':'MY-MUSIC/1.0 (https://quill0409.github.io/my-music/)'}});
+    if(id!==currentId)return;
+    if(response.status===404){$('#folderStatus').textContent='この曲の歌詞はデータベースで見つかりませんでした。';return}
+    if(response.status===429){$('#folderStatus').textContent='歌詞検索が混み合っています。少し時間をおいて再試行してください。';return}
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const data=await response.json();
+    if(!data||data.instrumental||(!data.syncedLyrics&&!data.plainLyrics)){ $('#folderStatus').textContent='この曲の歌詞データはありませんでした。';return}
+    const lyricText=data.syncedLyrics||data.plainLyrics;
+    saveLyricsForTrack(id,lyricText);
+    $('#folderStatus').textContent=data.syncedLyrics?'歌詞を取得しました（同期歌詞）。':'歌詞を取得しました（タイミング情報なし）。';
+  }catch(e){if(id===currentId)$('#folderStatus').textContent='歌詞の自動検索に失敗しました。通信状態を確認してください。'}
 }
 function renderLyrics(){const v=$('#lyricsView');if(!lyricRows.length){v.innerHTML='<div class="empty">この曲の歌詞はまだありません。</div>';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('')}
 function renderMainLyrics(){const v=$('#mainLyrics'),globe=$('#globeVisual');const hasLyrics=lyricRows.length>0;globe.hidden=hasLyrics;v.hidden=!hasLyrics;if(!hasLyrics){v.innerHTML='';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="main-lyric-line" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('');syncLyrics()}
@@ -418,7 +440,7 @@ $('#mainSeek').addEventListener('input',e=>{if(audio.duration)audio.currentTime=
 $('#volumeControl').addEventListener('input',e=>{audio.volume=Number(e.target.value)});
 audio.addEventListener('ended',()=>move(1));
 audio.addEventListener('timeupdate',()=>{syncLyrics();updateSeekDisplay()});
-audio.addEventListener('loadedmetadata',updateSeekDisplay);
+audio.addEventListener('loadedmetadata',()=>{updateSeekDisplay();fetchAutoLyrics()});
 audio.addEventListener('play',()=>{$('#miniPlay').textContent='Ⅱ';$('#mainPlayBtn').textContent='Ⅱ';if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'});
 audio.addEventListener('pause',()=>{$('#miniPlay').textContent='▶';$('#mainPlayBtn').textContent='▶';if('mediaSession'in navigator)navigator.mediaSession.playbackState='paused'});
 audio.addEventListener('error',()=>{$('#folderStatus').textContent='音源の再生中にエラーが発生しました。曲を選び直すか、フォルダを更新してください。'});
