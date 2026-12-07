@@ -385,9 +385,9 @@ function saveLyricsForTrack(trackId,text){
     renderMainLyrics();
   }
 }
-function lyricLineCount(text){return String(text||'').split(/\\r?\\n/).filter(x=>x.trim()&&!/^\\s*\\[[^\\]]+\\]\\s*$/.test(x)).length}
-function lyricStartTime(text){const m=String(text||'').match(/^\\s*\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]/m);return m?Number(m[1])*60+Number(m[2])+Number('0.'+(m[3]||'0')):0}
-function lyricMatchKey(v){return String(v||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\\.[^.]+$/,'').replace(/[\\s　・･_‐-‒–—―ー〜～「」『』【】［］()（）!！?？.,，。:：;；'”"’]/g,'')}
+function lyricLineCount(text){return String(text||'').split(/\r?\n/).filter(x=>x.trim()&&!/^\s*\[[^\]]+\]\s*$/.test(x)).length}
+function lyricStartTime(text){const m=String(text||'').match(/^\s*\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/m);return m?Number(m[1])*60+Number(m[2])+Number('0.'+(m[3]||'0')):0}
+function lyricMatchKey(v){return String(v||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\.[^.]+$/,'').replace(/[\s　・･_‐-‒–—―ー〜～「」『』【】［］()（）!！?？.,，。:：;；'”"’]/g,'')}
 function lyricCandidateScore(d,t,duration){
   const title=lyricMatchKey(d.trackName||d.name), wanted=lyricMatchKey(t.name);
   const artist=lyricMatchKey(d.artistName), wantedArtist=lyricMatchKey(t.artist);
@@ -410,7 +410,7 @@ function lyricCandidateScore(d,t,duration){
 async function fetchAutoLyrics(){
   const id=currentId;
   if(!id||audio.readyState<1)return;
-  let checked={};try{checked=JSON.parse(localStorage.getItem('my-lyrics-auto-v2')||'{}')}catch{}
+  let checked={};try{checked=JSON.parse(localStorage.getItem('my-lyrics-auto-v3')||'{}')}catch{}
   if(checked[id])return;
   const t=tracks.find(x=>x.id===id);
   if(!t||!t.name||!t.artist)return;
@@ -433,14 +433,14 @@ async function fetchAutoLyrics(){
     const unique=[...new Map(candidates.filter(d=>d&&!d.instrumental&&(d.syncedLyrics||d.plainLyrics)).map(d=>[d.id||((d.trackName||d.name)+'|'+d.artistName+'|'+d.albumName),d])).values()];
     const ranked=unique.map(d=>({data:d,score:lyricCandidateScore(d,t,duration)})).filter(x=>x.score>-900).sort((a,b)=>b.score-a.score);
     const best=ranked[0]?.data;
-    if(!best){checked[id]=true;localStorage.setItem('my-lyrics-auto-v2',JSON.stringify(checked));$('#folderStatus').textContent=lyricFor[id]?'保存済みの歌詞を維持しました。':'この曲の歌詞データは見つかりませんでした。';return}
+    if(!best){checked[id]=true;localStorage.setItem('my-lyrics-auto-v3',JSON.stringify(checked));$('#folderStatus').textContent=lyricFor[id]?'保存済みの歌詞を維持しました。':'この曲の歌詞データは見つかりませんでした。';return}
     const lyricText=best.syncedLyrics||best.plainLyrics;
     const oldText=lyricFor[id]||'';
     const oldRows=lyricLineCount(oldText), newRows=lyricLineCount(lyricText);
     const oldStart=lyricStartTime(oldText), newStart=lyricStartTime(lyricText);
     const improved=!oldText||newRows>oldRows+1||(newRows>=oldRows-1&&oldStart>newStart+8);
     if(improved)saveLyricsForTrack(id,lyricText);
-    checked[id]=true;localStorage.setItem('my-lyrics-auto-v2',JSON.stringify(checked));
+    checked[id]=true;localStorage.setItem('my-lyrics-auto-v3',JSON.stringify(checked));
     $('#folderStatus').textContent=improved?(best.syncedLyrics?'歌詞を再確認し、より完全な同期歌詞に更新しました。':'歌詞を再確認して更新しました。'):'保存済みの歌詞を維持しました。';
   }catch(e){if(id===currentId)$('#folderStatus').textContent='歌詞の自動検索に失敗しました。通信状態を確認してください。'}
 }
