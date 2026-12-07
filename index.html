@@ -339,13 +339,32 @@ function updateMediaSession(t){
       artist:t.artist||'',
       album:t.album||''
     });
-    navigator.mediaSession.setActionHandler('play',()=>audio.play().catch(()=>{}));
-    navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
-    navigator.mediaSession.setActionHandler('previoustrack',()=>move(-1));
-    navigator.mediaSession.setActionHandler('nexttrack',()=>move(1));
-    navigator.mediaSession.setActionHandler('seekbackward',details=>{audio.currentTime=Math.max(0,audio.currentTime-(details.seekOffset||10))});
-    navigator.mediaSession.setActionHandler('seekforward',details=>{audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+(details.seekOffset||10))});
+    const actions={
+      play:()=>audio.play().catch(()=>{}),
+      pause:()=>audio.pause(),
+      previoustrack:()=>move(-1),
+      nexttrack:()=>move(1),
+      seekto:details=>{if(Number.isFinite(details.seekTime)&&audio.duration)audio.currentTime=Math.max(0,Math.min(audio.duration,details.seekTime))},
+      seekbackward:details=>{audio.currentTime=Math.max(0,audio.currentTime-(details.seekOffset||10))},
+      seekforward:details=>{audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+(details.seekOffset||10))}
+    };
+    for(const [action,handler] of Object.entries(actions)){
+      try{navigator.mediaSession.setActionHandler(action,handler)}catch(e){console.debug('未対応のメディア操作:',action)}
+    }
+    updateMediaPosition();
   }catch(e){console.warn('Media Session設定失敗',e)}
+}
+function updateMediaPosition(){
+  if(!('mediaSession' in navigator)||typeof navigator.mediaSession.setPositionState!=='function')return;
+  const duration=audio.duration;
+  if(!Number.isFinite(duration)||duration<=0)return;
+  try{
+    navigator.mediaSession.setPositionState({
+      duration,
+      playbackRate:audio.playbackRate||1,
+      position:Math.max(0,Math.min(duration,audio.currentTime||0))
+    });
+  }catch(e){console.debug('再生位置情報を更新できませんでした',e)}
 }
 async function setCurrent(t){if(!t)return;let file=t.blob;if(!file){try{directoryHandle=directoryHandle||await loadDirectoryHandle();if(!directoryHandle)throw new Error('音楽フォルダが記憶されていません');let permission=await directoryHandle.queryPermission({mode:'read'});if(permission!=='granted')permission=await directoryHandle.requestPermission({mode:'read'});if(permission!=='granted')throw new Error('フォルダへのアクセスが許可されていません');file=await getFileByPath(directoryHandle,t.path);t={...t,blob:file}}catch(e){$('#folderStatus').textContent=(e.message||'音源を開けませんでした')+'。「フォルダを更新」から再確認してください。';return}}if(currentUrl)URL.revokeObjectURL(currentUrl);currentId=t.id;currentUrl=URL.createObjectURL(file);audio.src=currentUrl;updateMediaSession(t);audio.play().then(()=>{if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'}).catch(e=>{$('#folderStatus').textContent='再生できませんでした：'+(e.message||e.name)});$('#miniTitle').textContent=t.name;$('#miniArtist').textContent=t.artist+' ・ '+(t.album||'アルバム不明');$('#mainTitle').textContent=t.name;$('#mainArtist').textContent=t.artist;$('#mainAlbum').textContent=t.album||'アルバム不明';$('#miniPlay').textContent='Ⅱ';$('#mainPlayBtn').textContent='Ⅱ';$('#lyricsText').value=lyricFor[t.id]||'';lyricRows=parseLrc(lyricFor[t.id]||'');lastLyricIndex=-1;renderLyrics();renderMainLyrics();updateSeekDisplay()}
 function playId(id){const t=tracks.find(x=>x.id===id);if(t){playQueue=[];queueIndex=-1;setCurrent(t)}}
@@ -446,7 +465,7 @@ async function fetchAutoLyrics(){
 }
 function renderLyrics(){const v=$('#lyricsView');if(!lyricRows.length){v.innerHTML='<div class="empty">この曲の歌詞はまだありません。</div>';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('')}
 function renderMainLyrics(){const v=$('#mainLyrics'),globe=$('#globeVisual');const hasLyrics=lyricRows.length>0;globe.hidden=hasLyrics;v.hidden=!hasLyrics;if(!hasLyrics){v.innerHTML='';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="main-lyric-line" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('');syncLyrics()}
-function updateSeekDisplay(){const duration=audio.duration||0;$('#mainElapsed').textContent=fmt(audio.currentTime||0);$('#mainDuration').textContent=fmt(duration);if(duration&&!$('#mainSeek').matches(':active'))$('#mainSeek').value=Math.round((audio.currentTime/duration)*1000)}
+function updateSeekDisplay(){const duration=audio.duration||0;$('#mainElapsed').textContent=fmt(audio.currentTime||0);$('#mainDuration').textContent=fmt(duration);if(duration&&!$('#mainSeek').matches(':active'))$('#mainSeek').value=Math.round((audio.currentTime/duration)*1000);updateMediaPosition()}
 
 function syncLyrics(){if(!lyricRows.length||lyricRows.every(l=>l.time===0))return;let idx=-1;for(let i=0;i<lyricRows.length;i++){if(lyricRows[i].time<=audio.currentTime)idx=i;else break}const els=$$('.lyric-line'),mainEls=$$('.main-lyric-line');els.forEach((e,i)=>e.classList.toggle('current',i===idx));mainEls.forEach((e,i)=>e.classList.toggle('current',i===idx));if(idx>=0&&idx!==lastLyricIndex){const centerLine=(container,line)=>{if(!container||!line||container.clientHeight===0)return;const top=container.scrollTop+line.getBoundingClientRect().top-container.getBoundingClientRect().top-(container.clientHeight-line.offsetHeight)/2;container.scrollTo({top,behavior:'smooth'})};centerLine($('#lyricsView'),els[idx]);centerLine($('#mainLyrics'),mainEls[idx]);lastLyricIndex=idx}}
 function $$(s){return [...document.querySelectorAll(s)]}
