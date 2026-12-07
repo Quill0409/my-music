@@ -389,6 +389,6 @@ $('#lrcPicker').addEventListener('change',async e=>{const f=e.target.files[0];if
 $('#saveLyrics').addEventListener('click',()=>{if(!currentId){alert('先に曲を再生してください。');return}loadLyrics($('#lyricsText').value);alert('歌詞を保存しました。')});
 $('#lyricsView').addEventListener('click',e=>{const l=e.target.closest('[data-time]');if(l)audio.currentTime=Number(l.dataset.time)});
 audio.addEventListener('loadedmetadata',()=>{});
-(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
+(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderMainLyrics();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
 </script>
 </body></html>
