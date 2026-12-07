@@ -69,10 +69,10 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 <section class="view active" id="library">
 <div class="card now-playing"><div class="cover" id="mainCover"><span class="note">♫</span></div><div class="details"><div class="section-title">NOW PLAYING</div><h2 id="mainTitle">曲が選択されていません</h2><p id="mainArtist">アーティスト</p><p id="mainAlbum">アルバム</p></div></div>
 <div class="card">
-<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px">フォルダの場所を記憶します。音源はスマホ内から直接再生し、アップロードやコピーはしません。</div>
+<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
 <div id="trackList"><div class="empty">「音楽フォルダを開く」から、最初に File → 音声 を指定してください。</div></div>
 </div>
-<div class="card"><div class="section-title">使い方</div><p class="hint">最初に「音楽フォルダを開く」から File → 音声 を指定してください。フォルダの場所を記憶し、次回からは記憶したフォルダへのアクセスを再開します。Android版Chromeでは、起動後にアクセス許可が必要な場合があります。曲の音源は再生時にスマホ内から直接読み込み、サーバーへのアップロードやコピーは行いません。</p></div>
+
 </section>
 <section class="view" id="playlists">
 <div class="card"><div class="row between"><div class="section-title">PLAYLISTS</div><button class="btn primary" id="newPlaylist">＋ 新規作成</button></div><div id="playlistList"><div class="empty">プレイリストはまだありません。</div></div></div>
