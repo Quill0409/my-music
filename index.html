@@ -357,15 +357,15 @@ function decodeLrcBuffer(buffer){
   try{
     if(bytes[0]===0xFF&&bytes[1]===0xFE)return new TextDecoder('utf-16le').decode(bytes.slice(2));
     if(bytes[0]===0xFE&&bytes[1]===0xFF)return new TextDecoder('utf-16be').decode(bytes.slice(2));
-    const utf8=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\\uFEFF/,'');
+    const utf8=new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/^\uFEFF/,'');
     return utf8;
   }catch{
-    try{return new TextDecoder('shift_jis').decode(bytes).replace(/^\\uFEFF/,'')}catch{return new TextDecoder().decode(bytes)}
+    try{return new TextDecoder('shift_jis').decode(bytes).replace(/^\uFEFF/,'')}catch{return new TextDecoder().decode(bytes)}
   }
 }
-function normalizeLyricName(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\\.[^.]+$/,'').replace(/[\\s　・･_‐‑‒–—―ー〜～「」『』【】［］()（）［］［］!！?？.,，。:：;；'”"’]/g,'')}
+function normalizeLyricName(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\.[^.]+$/,'').replace(/[\s　・･_‐‑‒–—―ー〜～「」『』【】［］()（）［］［］!！?？.,，。:：;；'”"’]/g,'')}
 function findTrackForLrc(file){
-  const base=file.name.replace(/\\.(lrc|txt)$/i,'');
+  const base=file.name.replace(/\.(lrc|txt)$/i,'');
   const key=normalizeLyricName(base);
   if(!key)return null;
   const exact=tracks.filter(t=>{
