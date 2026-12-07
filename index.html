@@ -363,7 +363,7 @@ function decodeLrcBuffer(buffer){
     try{return new TextDecoder('shift_jis').decode(bytes).replace(/^\uFEFF/,'')}catch{return new TextDecoder().decode(bytes)}
   }
 }
-function normalizeLyricName(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\.[^.]+$/,'').replace(/[\s　・･_‐‑‒–—―ー〜～「」『』【】［］()（）［］［］!！?？.,，。:：;；'”"’]/g,'')}
+function normalizeLyricName(value){return String(value||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\.[^.]+$/,'').replace(/[\s　・･_‐‑‒–—―-ー〜～「」『』【】［］()（）［］［］!！?？.,，。:：;；'”"’]/g,'')}
 function findTrackForLrc(file){
   const base=file.name.replace(/\.(lrc|txt)$/i,'');
   const key=normalizeLyricName(base);
