@@ -23,7 +23,25 @@ main{max-width:760px;margin:auto;padding:0 16px}
 .card{background:linear-gradient(145deg,#292c2e,#202223 78%);border:1px solid #3a3e40;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 14px 34px #0004,inset 0 1px #ffffff08}
 .cover{width:min(68vw,270px);aspect-ratio:1;margin:4px auto 20px;border-radius:16px;background:linear-gradient(145deg,#555b5e,#262a2c 70%);display:grid;place-items:center;overflow:hidden;box-shadow:0 18px 42px #0008,inset 0 1px #ffffff20;border:1px solid #ffffff12}
 .cover img{width:100%;height:100%;object-fit:cover}.cover .note{font-size:76px;color:#d6d9da}
-.now{text-align:center}.now h1{font-size:20px;margin:8px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now p{margin:0;color:var(--muted);font-size:13px}
+.hero-player{padding:18px 16px 20px;text-align:center}
+.main-lyrics{height:39vh;min-height:260px;max-height:430px;overflow:auto;display:flex;flex-direction:column;justify-content:center;gap:13px;padding:24px 8px;margin:0 auto 18px;mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+.main-lyric-line{font-size:17px;line-height:1.7;color:#747a7d;transition:.25s;overflow-wrap:anywhere}
+.main-lyric-line.current{font-size:22px;font-weight:750;color:#f0f1f1;text-shadow:0 0 18px #ffffff25}
+.main-lyrics .empty{padding:20px 8px}
+.player-title{margin:10px 0 3px;font-size:21px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-subtitle{margin:0;color:#b0b4b5;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-album{margin:4px 0 0;color:#858b8e;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-tools{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px}
+.player-tools button{border:0;background:transparent;color:#bfc3c4;font-size:21px;padding:7px 10px}
+.player-tools button:active{transform:scale(.94)}
+.player-seek{width:100%;accent-color:#e4e6e7;margin:18px 0 3px}
+.player-times{display:flex;justify-content:space-between;color:#aeb2b3;font-size:11px}
+.player-controls{display:flex;align-items:center;justify-content:space-around;margin:22px 0 6px}
+.player-controls .ctrl{font-size:27px;padding:8px 12px}
+.player-controls .ctrl.play{width:66px;height:66px;font-size:28px}
+.volume-row{display:flex;align-items:center;gap:12px;justify-content:center;color:#aeb2b3;font-size:17px;margin:12px 0 0}
+.volume-row input{width:55%;accent-color:#d9dcdd}
+
 .progress{width:100%;accent-color:var(--accent);margin:18px 0 2px}.times{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
 .controls{display:flex;justify-content:center;align-items:center;gap:24px;margin:14px 0 4px}
 .ctrl{border:0;background:none;color:var(--text);font-size:24px;padding:8px}.ctrl.play{background:linear-gradient(145deg,#e0e3e4,#aeb4b6);color:#202324;border-radius:50%;width:58px;height:58px;font-size:24px;font-weight:700;box-shadow:0 5px 16px #0006}
@@ -67,7 +85,22 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 <button class="tab" data-view="lyrics">歌詞</button>
 </nav>
 <section class="view active" id="library">
-<div class="card now-playing"><div class="cover" id="mainCover"><span class="note">♫</span></div><div class="details"><div class="section-title">NOW PLAYING</div><h2 id="mainTitle">曲が選択されていません</h2><p id="mainArtist">アーティスト</p><p id="mainAlbum">アルバム</p></div></div>
+<div class="card hero-player">
+<div class="section-title" style="text-align:center">NOW PLAYING</div>
+<div class="main-lyrics" id="mainLyrics"><div class="empty">曲を再生すると、ここに歌詞が表示されます。</div></div>
+<div class="player-title" id="mainTitle">曲が選択されていません</div>
+<p class="player-subtitle" id="mainArtist">アーティスト</p>
+<p class="player-album" id="mainAlbum">アルバム</p>
+<div class="player-tools"><button type="button" aria-label="歌詞タブへ" id="openLyricsBtn">▤</button><span class="muted small">MY MUSIC PLAYER</span><button type="button" aria-label="全曲シャッフル" id="heroShuffleBtn">🔀</button></div>
+<input class="player-seek" id="mainSeek" type="range" min="0" max="1000" value="0" aria-label="再生位置">
+<div class="player-times"><span id="mainElapsed">0:00</span><span id="mainDuration">0:00</span></div>
+<div class="player-controls">
+<button class="ctrl" id="mainPrevBtn" aria-label="前の曲">⏮</button>
+<button class="ctrl play" id="mainPlayBtn" aria-label="再生">▶</button>
+<button class="ctrl" id="mainNextBtn" aria-label="次の曲">⏭</button>
+</div>
+<div class="volume-row"><span>🔈</span><input id="volumeControl" type="range" min="0" max="1" step="0.01" value="1" aria-label="音量"><span>🔊</span></div>
+</div>
 <div class="card">
 <div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
 <div id="trackList"><div class="empty">「音楽フォルダを開く」から、最初に File → 音声 を指定してください。</div></div>
@@ -280,14 +313,17 @@ function updateMediaSession(t){
     navigator.mediaSession.setActionHandler('seekforward',details=>{audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+(details.seekOffset||10))});
   }catch(e){console.warn('Media Session設定失敗',e)}
 }
-async function setCurrent(t){if(!t)return;let file=t.blob;if(!file){try{directoryHandle=directoryHandle||await loadDirectoryHandle();if(!directoryHandle)throw new Error('音楽フォルダが記憶されていません');let permission=await directoryHandle.queryPermission({mode:'read'});if(permission!=='granted')permission=await directoryHandle.requestPermission({mode:'read'});if(permission!=='granted')throw new Error('フォルダへのアクセスが許可されていません');file=await getFileByPath(directoryHandle,t.path);t={...t,blob:file}}catch(e){$('#folderStatus').textContent=(e.message||'音源を開けませんでした')+'。「フォルダを更新」から再確認してください。';return}}if(currentUrl)URL.revokeObjectURL(currentUrl);currentId=t.id;currentUrl=URL.createObjectURL(file);audio.src=currentUrl;updateMediaSession(t);audio.play().then(()=>{if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'}).catch(e=>{$('#folderStatus').textContent='再生できませんでした：'+(e.message||e.name)});$('#miniTitle').textContent=t.name;$('#miniArtist').textContent=t.artist+' ・ '+(t.album||'アルバム不明');$('#mainTitle').textContent=t.name;$('#mainArtist').textContent=t.artist;$('#mainAlbum').textContent=t.album||'アルバム不明';$('#mainCover').innerHTML=t.coverUrl?'<img src="'+t.coverUrl+'" alt="アルバムジャケット">':'<span class="note">♫</span>';$('#miniPlay').textContent='Ⅱ';$('#lyricsText').value=lyricFor[t.id]||'';lyricRows=parseLrc(lyricFor[t.id]||'');renderLyrics()}
+async function setCurrent(t){if(!t)return;let file=t.blob;if(!file){try{directoryHandle=directoryHandle||await loadDirectoryHandle();if(!directoryHandle)throw new Error('音楽フォルダが記憶されていません');let permission=await directoryHandle.queryPermission({mode:'read'});if(permission!=='granted')permission=await directoryHandle.requestPermission({mode:'read'});if(permission!=='granted')throw new Error('フォルダへのアクセスが許可されていません');file=await getFileByPath(directoryHandle,t.path);t={...t,blob:file}}catch(e){$('#folderStatus').textContent=(e.message||'音源を開けませんでした')+'。「フォルダを更新」から再確認してください。';return}}if(currentUrl)URL.revokeObjectURL(currentUrl);currentId=t.id;currentUrl=URL.createObjectURL(file);audio.src=currentUrl;updateMediaSession(t);audio.play().then(()=>{if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'}).catch(e=>{$('#folderStatus').textContent='再生できませんでした：'+(e.message||e.name)});$('#miniTitle').textContent=t.name;$('#miniArtist').textContent=t.artist+' ・ '+(t.album||'アルバム不明');$('#mainTitle').textContent=t.name;$('#mainArtist').textContent=t.artist;$('#mainAlbum').textContent=t.album||'アルバム不明';$('#miniPlay').textContent='Ⅱ';$('#mainPlayBtn').textContent='Ⅱ';$('#lyricsText').value=lyricFor[t.id]||'';lyricRows=parseLrc(lyricFor[t.id]||'');renderLyrics();renderMainLyrics();updateSeekDisplay()}
 function playId(id){const t=tracks.find(x=>x.id===id);if(t){playQueue=[];queueIndex=-1;setCurrent(t)}}
 function shuffleList(list){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startShuffle(list,label){if(!list.length)return;playQueue=shuffleList(list).map(t=>t.id);queueIndex=0;$('#folderStatus').textContent=label+'：'+list.length+'曲をシャッフル再生します。';const first=tracks.find(t=>t.id===playQueue[0]);if(first)setCurrent(first)}
 function move(step){if(!tracks.length)return;if(playQueue.length){queueIndex=(queueIndex+step+playQueue.length)%playQueue.length;const t=tracks.find(x=>x.id===playQueue[queueIndex]);if(t)setCurrent(t);return}let i=tracks.findIndex(x=>x.id===currentId);i=(i+step+tracks.length)%tracks.length;setCurrent(tracks[i])}
 function parseLrc(text){return text.split(/\r?\n/).flatMap(line=>{const m=[...line.matchAll(/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g)];const content=line.replace(/\[[^\]]+\]/g,'').trim();return m.map(x=>({time:Number(x[1])*60+Number(x[2])+Number('0.'+(x[3]||'0')),text:content}))}).sort((a,b)=>a.time-b.time)}
 function renderLyrics(){const v=$('#lyricsView');if(!lyricRows.length){v.innerHTML='<div class="empty">この曲の歌詞はまだありません。</div>';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('')}
-function syncLyrics(){if(!lyricRows.length)return;let idx=-1;for(let i=0;i<lyricRows.length;i++){if(lyricRows[i].time<=audio.currentTime)idx=i;else break}const els=$$('.lyric-line');els.forEach((e,i)=>e.classList.toggle('current',i===idx));if(idx>=0){const el=els[idx];if(el&&!el.dataset.userScroll)el.scrollIntoView({block:'center',behavior:'smooth'})}}
+function renderMainLyrics(){const v=$('#mainLyrics');if(!lyricRows.length){v.innerHTML='<div class="empty">この曲の歌詞はまだありません。<br>歌詞タブからLRCを読み込めます。</div>';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="main-lyric-line" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('');syncLyrics()}
+function updateSeekDisplay(){const duration=audio.duration||0;$('#mainElapsed').textContent=fmt(audio.currentTime||0);$('#mainDuration').textContent=fmt(duration);if(duration&&!$('#mainSeek').matches(':active'))$('#mainSeek').value=Math.round((audio.currentTime/duration)*1000)}
+
+function syncLyrics(){if(!lyricRows.length)return;let idx=-1;for(let i=0;i<lyricRows.length;i++){if(lyricRows[i].time<=audio.currentTime)idx=i;else break}const els=$('.lyric-line');els.forEach((e,i)=>e.classList.toggle('current',i===idx));const mainEls=$('.main-lyric-line');mainEls.forEach((e,i)=>e.classList.toggle('current',i===idx));if(idx>=0){const el=els[idx];if(el&&!el.dataset.userScroll)el.scrollIntoView({block:'center',behavior:'smooth'});const mainEl=mainEls[idx];if(mainEl)mainEl.scrollIntoView({block:'center',behavior:'smooth'})}}
 function $$(s){return [...document.querySelectorAll(s)]}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view))}));
 $('#folderButton').addEventListener('click',async()=>{
@@ -309,10 +345,17 @@ $('#trackList').addEventListener('click',e=>{const sh=e.target.closest('[data-sh
 $('#shuffleAll').addEventListener('click',()=>startShuffle(tracks,'全曲'));
 $('#miniPlay').addEventListener('click',()=>{if(!audio.src){if(tracks[0])setCurrent(tracks[0]);return}if(audio.paused){audio.play();$('#miniPlay').textContent='Ⅱ'}else{audio.pause();$('#miniPlay').textContent='▶'}});
 $('#prevBtn').addEventListener('click',()=>move(-1));$('#nextBtn').addEventListener('click',()=>move(1));
+$('#mainPrevBtn').addEventListener('click',()=>move(-1));$('#mainNextBtn').addEventListener('click',()=>move(1));
+$('#mainPlayBtn').addEventListener('click',()=>$('#miniPlay').click());
+$('#heroShuffleBtn').addEventListener('click',()=>startShuffle(tracks,'全曲'));
+$('#openLyricsBtn').addEventListener('click',()=>document.querySelector('[data-view="lyrics"]').click());
+$('#mainSeek').addEventListener('input',e=>{if(audio.duration)audio.currentTime=(Number(e.target.value)/1000)*audio.duration});
+$('#volumeControl').addEventListener('input',e=>{audio.volume=Number(e.target.value)});
 audio.addEventListener('ended',()=>move(1));
-audio.addEventListener('timeupdate',syncLyrics);
-audio.addEventListener('play',()=>{if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'});
-audio.addEventListener('pause',()=>{if('mediaSession'in navigator)navigator.mediaSession.playbackState='paused'});
+audio.addEventListener('timeupdate',()=>{syncLyrics();updateSeekDisplay()});
+audio.addEventListener('loadedmetadata',updateSeekDisplay);
+audio.addEventListener('play',()=>{$('#miniPlay').textContent='Ⅱ';$('#mainPlayBtn').textContent='Ⅱ';if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'});
+audio.addEventListener('pause',()=>{$('#miniPlay').textContent='▶';$('#mainPlayBtn').textContent='▶';if('mediaSession'in navigator)navigator.mediaSession.playbackState='paused'});
 audio.addEventListener('error',()=>{$('#folderStatus').textContent='音源の再生中にエラーが発生しました。曲を選び直すか、フォルダを更新してください。'});
 audio.addEventListener('stalled',()=>{$('#folderStatus').textContent='音源の読み込みが止まっています。通信ではなく端末内ファイルの読み込み状態を確認しています。'});
 
