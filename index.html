@@ -31,16 +31,20 @@ main{max-width:760px;margin:auto;padding:0 16px}
 .player-title{margin:10px 0 3px;font-size:21px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .player-subtitle{margin:0;color:#b0b4b5;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .player-album{margin:4px 0 0;color:#858b8e;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.player-tools{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px}
-.player-tools button{border:0;background:transparent;color:#bfc3c4;font-size:21px;padding:7px 10px}
-.player-tools button:active{transform:scale(.94)}
+.player-tools{display:flex;align-items:center;justify-content:center;gap:18px;margin:18px 0 4px}
+.player-tools button{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;border:1px solid #62686b;background:linear-gradient(145deg,#414649 0%,#25292b 52%,#1c1f20 100%);color:#e0e3e4;padding:0;box-shadow:inset 0 1px 1px #ffffff30,inset 0 -2px 4px #0008,0 5px 12px #0007;transition:transform .16s,box-shadow .16s}
+.player-tools button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.player-tools button:active{transform:scale(.93);box-shadow:inset 0 2px 5px #0008,0 2px 5px #0006}
+.player-tools .tool-label{font-size:9px;letter-spacing:.2em;color:#858c8f}
 .player-seek{width:100%;accent-color:#e4e6e7;margin:18px 0 3px}
-.player-times{display:flex;justify-content:space-between;color:#aeb2b3;font-size:11px}
-.player-controls{display:flex;align-items:center;justify-content:space-around;margin:22px 0 6px}
-.player-controls .ctrl{font-size:27px;padding:8px 12px}
-.player-controls .ctrl.play{width:66px;height:66px;font-size:28px}
-.volume-row{display:flex;align-items:center;gap:12px;justify-content:center;color:#aeb2b3;font-size:17px;margin:12px 0 0}
+.player-times{display:flex;justify-content:space-between;color:#aeb2b3;font-size:11px;font-variant-numeric:tabular-nums}
+.player-controls{display:flex;align-items:center;justify-content:center;gap:26px;margin:23px 0 8px}
+.player-controls .ctrl{width:54px;height:54px;display:grid;place-items:center;border-radius:50%;border:1px solid #62686b;background:linear-gradient(145deg,#414649 0%,#282c2e 55%,#1c1f20 100%);color:#e3e6e7;font-size:22px;padding:0;box-shadow:inset 0 1px 1px #ffffff30,inset 0 -2px 4px #0008,0 6px 14px #0007;transition:transform .16s,filter .16s}
+.player-controls .ctrl:active{transform:scale(.94);filter:brightness(1.2)}
+.player-controls .ctrl.play{width:72px;height:72px;font-size:27px;border:1px solid #f0f1f1;background:radial-gradient(circle at 35% 25%,#fff 0%,#e0e3e4 32%,#aeb4b6 72%,#777f82 100%);color:#202426;box-shadow:inset 0 2px 3px #fff,0 0 0 5px #cdd1d21a,0 9px 22px #0009;font-weight:800}
+.volume-row{display:flex;align-items:center;gap:12px;justify-content:center;color:#aeb2b3;font-size:17px;margin:14px 0 0}
 .volume-row input{width:55%;accent-color:#d9dcdd}
+@media(max-width:390px){.player-controls{gap:18px}.player-controls .ctrl{width:50px;height:50px}.player-controls .ctrl.play{width:68px;height:68px}}
 
 .progress{width:100%;accent-color:var(--accent);margin:18px 0 2px}.times{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
 .controls{display:flex;justify-content:center;align-items:center;gap:24px;margin:14px 0 4px}
@@ -90,13 +94,13 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 <div class="player-title" id="mainTitle">曲が選択されていません</div>
 <p class="player-subtitle" id="mainArtist">アーティスト</p>
 <p class="player-album" id="mainAlbum">アルバム</p>
-<div class="player-tools"><button type="button" aria-label="歌詞タブへ" id="openLyricsBtn">▤</button><span class="muted small">MY MUSIC PLAYER</span><button type="button" aria-label="全曲シャッフル" id="heroShuffleBtn">🔀</button></div>
+<div class="player-tools"><button type="button" aria-label="歌詞タブへ" id="openLyricsBtn" title="歌詞"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14M5 10h14M5 14.5h9M5 19h7"/><path d="M18 15.5v4a2 2 0 1 1-2-2h2"/></svg></button><span class="tool-label">MY MUSIC PLAYER</span><button type="button" aria-label="全曲シャッフル" id="heroShuffleBtn" title="全曲シャッフル"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M4 4l5 5M14 14l7 7"/></svg></button></div>
 <input class="player-seek" id="mainSeek" type="range" min="0" max="1000" value="0" aria-label="再生位置">
 <div class="player-times"><span id="mainElapsed">0:00</span><span id="mainDuration">0:00</span></div>
 <div class="player-controls">
-<button class="ctrl" id="mainPrevBtn" aria-label="前の曲">⏮</button>
+<button class="ctrl" id="mainPrevBtn" aria-label="前の曲" title="前の曲">‹‹</button>
 <button class="ctrl play" id="mainPlayBtn" aria-label="再生">▶</button>
-<button class="ctrl" id="mainNextBtn" aria-label="次の曲">⏭</button>
+<button class="ctrl" id="mainNextBtn" aria-label="次の曲" title="次の曲">››</button>
 </div>
 <div class="volume-row"><span>🔈</span><input id="volumeControl" type="range" min="0" max="1" step="0.01" value="1" aria-label="音量"><span>🔊</span></div>
 </div>
