@@ -66,7 +66,6 @@ main{max-width:760px;margin:auto;padding:0 16px}
 .album-group{margin-left:12px;border-top:1px solid #303436}
 .album-heading{font-size:13px;color:#d1d4d5;padding:11px 8px}.album-group .track{padding-left:8px}.artist-group .track:last-child{border-bottom:0}
 input[type=file]{display:none}.empty{text-align:center;padding:28px 10px;color:var(--muted);font-size:13px;line-height:1.8}
-.playlist-item{display:flex;align-items:center;justify-content:space-between;padding:13px 2px;border-bottom:1px solid #383c3e;gap:10px}.playlist-item:last-child{border:0}
 .lyrics{height:55vh;min-height:300px;overflow:auto;text-align:center;padding:35px 8px;scroll-behavior:smooth;mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
 .lyric-line{font-size:17px;line-height:2.5;color:#777d80;transition:.2s}.lyric-line.current{font-size:21px;font-weight:700;color:#e1e4e5}
 textarea{width:100%;min-height:110px;background:#292d2f;border:1px solid #4a4e50;border-radius:11px;color:var(--text);padding:12px;font:13px/1.7 inherit}
@@ -82,7 +81,6 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 <nav class="tabs">
 <button class="tab active" data-view="player">再生画面</button>
 <button class="tab" data-view="library">ライブラリ</button>
-<button class="tab" data-view="playlists">プレイリスト</button>
 <button class="tab" data-view="lyrics">歌詞</button>
 </nav>
 <section class="view active" id="player">
@@ -110,10 +108,6 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 </div>
 
 </section>
-<section class="view" id="playlists">
-<div class="card"><div class="row between"><div class="section-title">PLAYLISTS</div><button class="btn primary" id="newPlaylist">＋ 新規作成</button></div><div id="playlistList"><div class="empty">プレイリストはまだありません。</div></div></div>
-<div class="card" id="playlistDetail" hidden><div class="row between"><div class="section-title" id="playlistTitle"></div><button class="btn" id="addToPlaylist">曲を追加</button></div><div id="playlistTracks"></div></div>
-</section>
 <section class="view" id="lyrics">
 <div class="card"><div class="row between"><div class="section-title">LYRICS</div><label class="btn" for="lrcPicker">LRCを読み込む</label><input id="lrcPicker" type="file" accept=".lrc,.txt,text/plain"></div><div class="lyrics" id="lyricsView"><div class="empty">曲に対応するLRC歌詞ファイルを<br>読み込むと同期表示できます。</div></div><p class="hint">LRC形式のタイムスタンプ付き歌詞に対応。歌詞をタップすると、その位置から再生します。</p></div>
 <div class="card"><div class="section-title">歌詞を直接入力</div><textarea id="lyricsText" placeholder="[00:12.00]ここに歌詞を入力&#10;[00:18.50]タイムスタンプ付きLRC形式"></textarea><button class="btn primary" id="saveLyrics" style="margin-top:10px">この曲の歌詞として保存</button></div>
@@ -123,7 +117,7 @@ footer.player{position:fixed;bottom:0;left:0;right:0;background:#202324f2;border
 <audio id="audio" preload="metadata"></audio>
 <script>
 const $=s=>document.querySelector(s), audio=$('#audio');
-let db, tracks=[], currentId=null, currentUrl=null, playlists=[], activePlaylist=null, lyricRows=[], lyricFor={}, userSelectedFiles=false, directoryHandle=null, playQueue=[], queueIndex=-1;
+let db, tracks=[], currentId=null, currentUrl=null, lyricRows=[], lyricFor={}, userSelectedFiles=false, directoryHandle=null, playQueue=[], queueIndex=-1;
 const DB='my-music-db', STORE='tracks';
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 const HANDLE_DB='my-music-folder-db';
@@ -362,17 +356,11 @@ audio.addEventListener('pause',()=>{$('#miniPlay').textContent='▶';$('#mainPla
 audio.addEventListener('error',()=>{$('#folderStatus').textContent='音源の再生中にエラーが発生しました。曲を選び直すか、フォルダを更新してください。'});
 audio.addEventListener('stalled',()=>{$('#folderStatus').textContent='音源の読み込みが止まっています。通信ではなく端末内ファイルの読み込み状態を確認しています。'});
 
-$('#newPlaylist').addEventListener('click',()=>{const name=prompt('プレイリスト名');if(!name)return;playlists.push({id:crypto.randomUUID(),name,ids:[]});localStorage.setItem('my-playlists',JSON.stringify(playlists));renderPlaylists()});
-function renderPlaylists(){$('#playlistList').innerHTML=playlists.length?playlists.map(p=>'<div class="playlist-item"><button class="btn" data-open="'+p.id+'">'+safe(p.name)+'（'+p.ids.length+'曲）</button><button class="btn" data-delete="'+p.id+'">削除</button></div>').join(''):'<div class="empty">プレイリストはまだありません。</div>'}
-$('#playlistList').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-delete]');if(d){playlists=playlists.filter(p=>p.id!==d.dataset.delete);localStorage.setItem('my-playlists',JSON.stringify(playlists));renderPlaylists();$('#playlistDetail').hidden=true}if(o){activePlaylist=o.dataset.open;const p=playlists.find(x=>x.id===activePlaylist);$('#playlistDetail').hidden=false;$('#playlistTitle').textContent=p.name;renderPlaylistTracks()}});
-function renderPlaylistTracks(){const p=playlists.find(x=>x.id===activePlaylist);if(!p)return;const ts=p.ids.map(id=>tracks.find(t=>t.id===id)).filter(Boolean);$('#playlistTracks').innerHTML=ts.length?ts.map(t=>'<div class="track"><div class="meta"><b>'+safe(t.name)+'</b><small>'+safe(t.artist)+' ・ '+safe(t.album||'アルバム不明')+'</small></div><button class="btn" data-play="'+t.id+'">再生</button><button class="btn" data-remove="'+t.id+'">×</button></div>').join(''):'<div class="empty">曲を追加してください。</div>'}
-$('#playlistTracks').addEventListener('click',e=>{const p=e.target.closest('[data-play]'),r=e.target.closest('[data-remove]');if(p)playId(p.dataset.play);if(r){const pl=playlists.find(x=>x.id===activePlaylist);pl.ids=pl.ids.filter(id=>id!==r.dataset.remove);localStorage.setItem('my-playlists',JSON.stringify(playlists));renderPlaylists();renderPlaylistTracks()}});
-$('#addToPlaylist').addEventListener('click',()=>{const p=playlists.find(x=>x.id===activePlaylist);if(!p)return;const choices=tracks.filter(t=>!p.ids.includes(t.id));if(!choices.length){alert('追加できる曲がありません。');return}const name=prompt('追加する曲名を入力してください：\n'+choices.map(t=>t.name).join('\n'));const found=choices.find(t=>t.name===name);if(found){p.ids.push(found.id);localStorage.setItem('my-playlists',JSON.stringify(playlists));renderPlaylists();renderPlaylistTracks()}else alert('曲名が一致しませんでした。')});
 function loadLyrics(text){lyricRows=parseLrc(text);if(currentId){lyricFor[currentId]=text;localStorage.setItem('my-lyrics',JSON.stringify(lyricFor))}renderLyrics()}
 $('#lrcPicker').addEventListener('change',async e=>{const f=e.target.files[0];if(f)loadLyrics(await f.text())});
 $('#saveLyrics').addEventListener('click',()=>{if(!currentId){alert('先に曲を再生してください。');return}loadLyrics($('#lyricsText').value);alert('歌詞を保存しました。')});
 $('#lyricsView').addEventListener('click',e=>{const l=e.target.closest('[data-time]');if(l)audio.currentTime=Number(l.dataset.time)});
 audio.addEventListener('loadedmetadata',()=>{});
-(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;playlists=JSON.parse(localStorage.getItem('my-playlists')||'[]');lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderPlaylists();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
+(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
 </script>
 </body></html>
