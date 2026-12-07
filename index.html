@@ -33,7 +33,7 @@ main{max-width:760px;margin:auto;padding:0 16px}
 .globe-sphere svg{width:100%;height:100%;position:relative;z-index:1;border-radius:50%;overflow:hidden;filter:drop-shadow(0 0 5px #168dff88)}
 .globe-caption{font-size:9px;letter-spacing:.34em;color:#69baff;text-shadow:0 0 12px #168dff99}
 .main-lyrics[hidden],.globe-visual[hidden]{display:none!important}
-.main-lyrics{height:31vh;min-height:190px;max-height:330px;overflow:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:14px 8px;margin:0 auto 10px;mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
+.main-lyrics{height:31vh;min-height:190px;max-height:330px;overflow:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:10px;padding:14px 8px;margin:0 auto 10px;mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
 .main-lyric-line{font-size:17px;line-height:1.7;color:#747a7d;transition:.25s;overflow-wrap:anywhere}
 .main-lyric-line.current{font-size:22px;font-weight:750;color:#f0f1f1;text-shadow:0 0 18px #ffffff25}
 .main-lyrics .empty{padding:20px 8px}
@@ -154,7 +154,7 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 <audio id="audio" preload="metadata"></audio>
 <script>
 const $=s=>document.querySelector(s), audio=$('#audio');
-let db, tracks=[], currentId=null, currentUrl=null, lyricRows=[], lyricFor={}, userSelectedFiles=false, directoryHandle=null, playQueue=[], queueIndex=-1;
+let db, tracks=[], currentId=null, currentUrl=null, lyricRows=[], lyricFor={}, userSelectedFiles=false, directoryHandle=null, playQueue=[], queueIndex=-1, seekClock=null;
 const DB='my-music-db', STORE='tracks';
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 const HANDLE_DB='my-music-folder-db';
@@ -478,6 +478,9 @@ $('#mainSeek').addEventListener('input',e=>{if(audio.duration)audio.currentTime=
 $('#volumeControl').addEventListener('input',e=>{audio.volume=Number(e.target.value)});
 audio.addEventListener('ended',()=>move(1));
 audio.addEventListener('timeupdate',()=>{syncLyrics();updateSeekDisplay()});
+audio.addEventListener('playing',()=>{if(seekClock)clearInterval(seekClock);seekClock=setInterval(updateSeekDisplay,250);updateSeekDisplay()});
+audio.addEventListener('pause',()=>{if(seekClock){clearInterval(seekClock);seekClock=null}updateSeekDisplay()});
+audio.addEventListener('ended',()=>{if(seekClock){clearInterval(seekClock);seekClock=null}updateSeekDisplay()});
 audio.addEventListener('loadedmetadata',()=>{updateSeekDisplay();fetchAutoLyrics()});
 audio.addEventListener('play',()=>{$('#miniPlay').textContent='Ⅱ';$('#mainPlayBtn').textContent='Ⅱ';if('mediaSession'in navigator)navigator.mediaSession.playbackState='playing'});
 audio.addEventListener('pause',()=>{$('#miniPlay').textContent='▶';$('#mainPlayBtn').textContent='▶';if('mediaSession'in navigator)navigator.mediaSession.playbackState='paused'});
