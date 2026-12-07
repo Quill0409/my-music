@@ -84,6 +84,35 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 .mini{max-width:728px;margin:auto;display:flex;align-items:center;gap:12px}.mini .info{flex:1;min-width:0}.mini b{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini small{font-size:10px;color:var(--muted)}.mini button{font-size:22px}
 @media(min-width:600px){main{padding:0 22px}.cover{width:250px}}
 @media(max-width:390px){header{padding-left:17px;padding-right:17px}.now-playing{gap:12px}.now-playing .cover{width:94px;flex-basis:94px}.now-playing h2{font-size:15px}.tab{padding:10px 6px;font-size:12px}.card{padding:15px}}
+
+/* Compact square-screen player for the razr cover display */
+@media (max-width:500px) and (min-aspect-ratio:4/5) and (max-height:800px){
+  html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+  body{padding:0;min-height:0}
+  header{height:42px;padding:7px 15px 5px}
+  header strong{font-size:12px;letter-spacing:.22em}
+  header span{font-size:8px}
+  main{height:calc(100dvh - 42px);padding:0 9px}
+  .tabs,footer.player{display:none!important}
+  #player.view.active{display:block;height:100%}
+  .hero-player{height:100%;margin:0;padding:8px 12px 10px;border-radius:16px;display:flex;flex-direction:column;justify-content:space-evenly;gap:3px;overflow:hidden}
+  .hero-player>.section-title{font-size:9px;letter-spacing:.22em;margin:0}
+  .globe-visual{display:flex!important;height:auto;min-height:0;max-height:none;gap:5px;margin:0}
+  .globe-sphere{width:min(35vw,142px);max-width:142px}
+  .globe-sphere:after{border-width:1px}
+  .globe-caption{font-size:8px;letter-spacing:.25em}
+  .main-lyrics{display:none!important}
+  .player-title{font-size:clamp(14px,4.3vw,18px);margin:3px 0 0;line-height:1.25}
+  .player-subtitle{font-size:11px;margin:0}
+  .player-album,.volume-row{display:none!important}
+  .player-seek{margin:5px 0 0;height:16px}
+  .player-times{font-size:9px}
+  .player-controls{gap:clamp(14px,5vw,24px);margin:4px 0 0}
+  .player-controls #heroShuffleBtn,.player-controls #openLyricsBtn{display:none!important}
+  .player-controls .ctrl{width:44px;height:44px;font-size:19px}
+  .player-controls .ctrl.play{width:58px;height:58px;font-size:23px}
+}
+
 </style>
 </head>
 <body>
