@@ -200,7 +200,7 @@ function importMyMusicBackup(data){
   if(!data||data.format!=='my-music-transfer'||!Array.isArray(data.tracks)){
     $('#folderStatus').textContent='移行ファイルの形式が正しくありません。';return;
   }
-  const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\\.[^.]+$/,'').replace(/[\\s　・･_‐‑‒–—―-ー〜～「」『』【】［］()（）!！?？.,，。:：;；'”"’]/g,'');
+  const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\.[^.]+$/,'').replace(/[\s　・･_‐‑‒–—―-ー〜～「」『』【】［］()（）!！?？.,，。:：;；'”"’]/g,'');
   let saved=0,ambiguous=0,unmatched=0;
   for(const row of data.tracks){
     if(!row.lyrics)continue;
