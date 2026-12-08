@@ -148,7 +148,7 @@ class MainActivity : Activity() {
         else sendTracks(Uri.parse(value))
     }
     inner class Bridge {
-        @JavascriptInterface fun chooseFolder() { runOnUiThread { chooseFolder() } }
+        @JavascriptInterface fun chooseFolder() { runOnUiThread { this@MainActivity.chooseFolder() } }
         @JavascriptInterface fun requestTracks() { runOnUiThread { restoreFolder() } }
         @JavascriptInterface fun importBackup() {
             runOnUiThread {
