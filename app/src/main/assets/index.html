@@ -169,7 +169,7 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 </section>
 <section class="view" id="library">
 <div class="card">
-<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
+<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><button class="btn" id="importBackupButton" style="margin-top:8px">PWAの歌詞データを取り込む</button></div><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
 <div id="trackList"><div class="empty">「音楽フォルダを開く」から、最初に File → 音声 を指定してください。</div></div>
 </div>
 
@@ -196,6 +196,25 @@ async function openRememberedFolder(){try{if(!('showDirectoryPicker'in window)){
 function tx(mode='readonly'){return db.transaction(STORE,mode).objectStore(STORE)}
 function saveTrack(t){return new Promise((res,rej)=>{const r=tx('readwrite').put(t);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function getAll(){return new Promise((res,rej)=>{const r=tx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function importMyMusicBackup(data){
+  if(!data||data.format!=='my-music-transfer'||!Array.isArray(data.tracks)){
+    $('#folderStatus').textContent='移行ファイルの形式が正しくありません。';return;
+  }
+  const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('ja').replace(/\\.[^.]+$/,'').replace(/[\\s　・･_‐‑‒–—―-ー〜～「」『』【】［］()（）!！?？.,，。:：;；'”"’]/g,'');
+  let saved=0,ambiguous=0,unmatched=0;
+  for(const row of data.tracks){
+    if(!row.lyrics)continue;
+    const title=norm(row.name||row.fileName),artist=norm(row.artist);
+    let matches=tracks.filter(t=>norm(t.name)===title&&(!artist||norm(t.artist)===artist));
+    if(matches.length===0)matches=tracks.filter(t=>norm(t.name)===title);
+    if(matches.length===1){lyricFor[matches[0].id]=row.lyrics;saved++;}
+    else if(matches.length>1)ambiguous++;
+    else unmatched++;
+  }
+  localStorage.setItem('my-lyrics',JSON.stringify(lyricFor));
+  if(currentId){$('#lyricsText').value=lyricFor[currentId]||'';lyricRows=parseLrc(lyricFor[currentId]||'');renderLyrics();renderMainLyrics();}
+  $('#folderStatus').textContent='歌詞を取り込みました：'+saved+'曲。照合できない曲 '+unmatched+'曲、候補が複数の曲 '+ambiguous+'曲。';
+}
 function fmt(n){if(!Number.isFinite(n))return'0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
 function safe(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function decodeTagText(bytes,encoding){
@@ -499,6 +518,7 @@ function updateSeekDisplay(){const duration=nativeMode?nativeDuration:(audio.dur
 function syncLyrics(){if(!lyricRows.length||lyricRows.every(l=>l.time===0))return;const position=nativeMode?nativeCurrentTime:audio.currentTime;let idx=-1;for(let i=0;i<lyricRows.length;i++){if(lyricRows[i].time<=position)idx=i;else break}const els=$$('.lyric-line'),mainEls=$$('.main-lyric-line');els.forEach((e,i)=>e.classList.toggle('current',i===idx));mainEls.forEach((e,i)=>e.classList.toggle('current',i===idx));if(idx>=0&&idx!==lastLyricIndex){const centerLine=(container,line)=>{if(!container||!line||container.clientHeight===0)return;const top=container.scrollTop+line.getBoundingClientRect().top-container.getBoundingClientRect().top-(container.clientHeight-line.offsetHeight)/2;container.scrollTo({top,behavior:'smooth'})};centerLine($('#lyricsView'),els[idx]);centerLine($('#mainLyrics'),mainEls[idx]);lastLyricIndex=idx}}
 function $$(s){return [...document.querySelectorAll(s)]}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view))}));
+$('#importBackupButton').addEventListener('click',()=>{if(nativeMode)AndroidMusic.importBackup();});
 $('#folderButton').addEventListener('click',async()=>{
   if(nativeMode){AndroidMusic.chooseFolder();return;}
   if('showDirectoryPicker' in window){
