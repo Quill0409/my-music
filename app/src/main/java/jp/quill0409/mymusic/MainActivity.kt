@@ -60,6 +60,19 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result API for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 42 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: throw IllegalStateException("ファイルを読み込めません")
+                web.evaluateJavascript(
+                    "window.importMyMusicBackup && window.importMyMusicBackup(JSON.parse(" + JSONObject.quote(json) + "))", null
+                )
+            } catch (e: Exception) {
+                web.evaluateJavascript("window.onNativeFolderError && window.onNativeFolderError(" + JSONObject.quote("移行データを読み込めません: " + (e.message ?: "不明なエラー")) + ")", null)
+            }
+            return
+        }
         if (requestCode != 41 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -137,6 +150,15 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun chooseFolder() { runOnUiThread { chooseFolder() } }
         @JavascriptInterface fun requestTracks() { runOnUiThread { restoreFolder() } }
+        @JavascriptInterface fun importBackup() {
+            runOnUiThread {
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                startActivityForResult(i, 42)
+            }
+        }
         @JavascriptInterface fun playQueue(json: String, index: Int) {
             startForegroundService(Intent(this@MainActivity, PlaybackService::class.java).apply {
                 action = PlaybackService.ACTION_SET_QUEUE
