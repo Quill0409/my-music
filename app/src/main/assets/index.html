@@ -500,6 +500,7 @@ function syncLyrics(){if(!lyricRows.length||lyricRows.every(l=>l.time===0))retur
 function $$(s){return [...document.querySelectorAll(s)]}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view))}));
 $('#folderButton').addEventListener('click',async()=>{
+  if(nativeMode){AndroidMusic.chooseFolder();return;}
   if('showDirectoryPicker' in window){
     await openRememberedFolder();
   }else{
@@ -564,6 +565,6 @@ window.onNativeTracks=function(rows){tracks=rows.map((t,i)=>({...t,id:t.id||((t.
 window.onNativePlaybackUpdate=function(position,duration,playing,index){nativeCurrentTime=position||0;nativeDuration=duration||0;nativePlaying=!!playing;if(Number.isInteger(index)&&index>=0&&index<tracks.length&&index!==nativeCurrentIndex){nativeCurrentIndex=index;const t=nativeQueueTracks[index]||tracks[index];if(t){currentId=t.id;updateNativeTrackUI(t);}}$('#miniPlay').textContent=nativePlaying?'Ⅱ':'▶';$('#mainPlayBtn').textContent=nativePlaying?'Ⅱ':'▶';syncLyrics();updateSeekDisplay();};
 window.onNativeFolderError=function(message){$('#folderStatus').textContent=message;};
 if(nativeMode){AndroidMusic.requestTracks();}
-(async()=>{db=await openDB();const savedTracks=await getAll();if(!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderMainLyrics();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
+(async()=>{db=await openDB();const savedTracks=await getAll();if(!nativeMode&&!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderMainLyrics();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
 </script>
 </body></html>
