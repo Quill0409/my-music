@@ -76,10 +76,22 @@ class MainActivity : Activity() {
             val dirs = path.split("/").dropLast(1).filter { it.isNotBlank() }
             val fileName = f.name ?: "Unknown.mp3"
             val title = fileName.substringBeforeLast('.', fileName)
+            var taggedTitle = title
+            var taggedArtist = if (dirs.size >= 2) dirs[dirs.size-2] else "アーティスト不明"
+            var taggedAlbum = if (dirs.size >= 2) dirs.last() else if (dirs.size == 1) dirs[0] else "アルバム不明"
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(this, f.uri)
+                taggedTitle = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE) ?: taggedTitle
+                taggedArtist = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: taggedArtist
+                taggedAlbum = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: taggedAlbum
+            } catch (_: Exception) {
+            } finally {
+                try { retriever.release() } catch (_: Exception) {}
+            }
             out.put(org.json.JSONObject().apply {
-                put("id", "$path#$n"); put("path", path); put("name", title); put("fileName", title)
-                put("artist", if (dirs.size >= 2) dirs[dirs.size-2] else "アーティスト不明")
-                put("album", if (dirs.size >= 2) dirs.last() else if (dirs.size == 1) dirs[0] else "アルバム不明")
+                put("id", "$path#$n"); put("path", path); put("name", taggedTitle); put("fileName", title)
+                put("artist", taggedArtist); put("album", taggedAlbum)
                 put("size", f.length()); put("lastModified", f.lastModified()); put("uri", f.uri.toString())
             })
         }
