@@ -1,124 +1,128 @@
 package jp.quill0409.mymusic
-
 import android.app.Activity
-import android.content.Intent
+import android.content.*
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.webkit.*
 import androidx.documentfile.provider.DocumentFile
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
+    private lateinit var web: WebView
     private val prefs by lazy { getSharedPreferences("music_folder", MODE_PRIVATE) }
-    private lateinit var status: TextView
-    private lateinit var playButton: Button
-    private var folderUri: Uri? = null
-    private var tracks: List<DocumentFile> = emptyList()
-
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            if (i?.action != PlaybackService.ACTION_PROGRESS) return
+            val p = i.getLongExtra("position", 0L) / 1000.0
+            val d = i.getLongExtra("duration", 0L) / 1000.0
+            val playing = i.getBooleanExtra("playing", false)
+            val index = i.getIntExtra("index", -1)
+            web.evaluateJavascript("window.onNativePlaybackUpdate && window.onNativePlaybackUpdate($p,$d,$playing,$index)", null)
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(5, 14, 35)
-        window.navigationBarColor = android.graphics.Color.rgb(5, 14, 35)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 48, 32, 32)
-            setBackgroundColor(android.graphics.Color.rgb(5, 14, 35))
+        window.statusBarColor = android.graphics.Color.rgb(3,9,22)
+        window.navigationBarColor = android.graphics.Color.rgb(3,9,22)
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            addJavascriptInterface(Bridge(), "AndroidMusic")
         }
-        val title = TextView(this).apply {
-            text = "MY MUSIC"
-            textSize = 28f
-            setTextColor(android.graphics.Color.WHITE)
-        }
-        status = TextView(this).apply {
-            text = "音楽フォルダを選択してください"
-            textSize = 15f
-            setTextColor(android.graphics.Color.rgb(160, 205, 255))
-            setPadding(0, 28, 0, 28)
-        }
-        val choose = Button(this).apply {
-            text = "音楽フォルダを選択"
-            setOnClickListener { chooseFolder() }
-        }
-        playButton = Button(this).apply {
-            text = "全曲再生"
-            isEnabled = false
-            setOnClickListener { playAll() }
-        }
-        root.addView(title)
-        root.addView(status)
-        root.addView(choose)
-        root.addView(playButton)
-        setContentView(root)
-
-        folderUri = prefs.getString(KEY_TREE_URI, null)?.let(Uri::parse)
-        folderUri?.let { loadFolder(it) }
+        setContentView(web)
+        web.loadUrl("file:///android_asset/index.html")
     }
-
+    override fun onStart() {
+        super.onStart()
+        registerReceiver(receiver, IntentFilter(PlaybackService.ACTION_PROGRESS), RECEIVER_NOT_EXPORTED)
+    }
+    override fun onStop() {
+        try { unregisterReceiver(receiver) } catch (_: Exception) {}
+        super.onStop()
+    }
     private fun chooseFolder() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        startActivityForResult(intent, REQUEST_FOLDER)
+        startActivityForResult(i, 41)
     }
-
-    @Deprecated("Deprecated by Android, retained for broad device compatibility")
+    @Deprecated("Legacy result API for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_FOLDER || resultCode != RESULT_OK) return
+        if (requestCode != 41 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         try {
             contentResolver.takePersistableUriPermission(uri, flags)
-            prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply()
-            folderUri = uri
-            loadFolder(uri)
+            prefs.edit().putString("tree_uri", uri.toString()).apply()
+            sendTracks(uri)
         } catch (e: Exception) {
-            status.text = "フォルダの許可を保存できませんでした: ${e.message}"
+            web.evaluateJavascript("window.onNativeFolderError && window.onNativeFolderError("+JSONObject.quote("許可保存エラー: "+e.message)+")", null)
         }
     }
-
-    private fun loadFolder(uri: Uri) {
-        try {
-            val root = DocumentFile.fromTreeUri(this, uri)
-            if (root == null) {
-                status.text = "フォルダを開けません。もう一度選択してください。"
-                return
-            }
-            val found = mutableListOf<DocumentFile>()
-            collect(root, found)
-            tracks = found.sortedBy { it.uri.toString().lowercase() }
-            status.text = "フォルダへの許可を保存しました\n音楽ファイル: ${tracks.size}曲"
-            playButton.isEnabled = tracks.isNotEmpty()
-        } catch (e: SecurityException) {
-            status.text = "アクセス許可が失効しています。フォルダを再選択してください。"
-        } catch (e: Exception) {
-            status.text = "読み込みエラー: ${e.message}"
+    private fun scan(uri: Uri): JSONArray {
+        val out = JSONArray()
+        val root = DocumentFile.fromTreeUri(this, uri) ?: return out
+        val files = mutableListOf<Pair<DocumentFile,String>>()
+        collect(root, "", files)
+        files.sortedBy { it.second.lowercase() }.forEachIndexed { n, pair ->
+            val f = pair.first
+            val path = pair.second
+            val dirs = path.split("/").dropLast(1).filter { it.isNotBlank() }
+            val fileName = f.name ?: "Unknown.mp3"
+            val title = fileName.substringBeforeLast('.', fileName)
+            out.put(org.json.JSONObject().apply {
+                put("id", "$path#$n"); put("path", path); put("name", title); put("fileName", title)
+                put("artist", if (dirs.size >= 2) dirs[dirs.size-2] else "アーティスト不明")
+                put("album", if (dirs.size >= 2) dirs.last() else if (dirs.size == 1) dirs[0] else "アルバム不明")
+                put("size", f.length()); put("lastModified", f.lastModified()); put("uri", f.uri.toString())
+            })
+        }
+        return out
+    }
+    private fun collect(dir: DocumentFile, prefix: String, out: MutableList<Pair<DocumentFile,String>>) {
+        dir.listFiles().forEach { f ->
+            val name = f.name ?: return@forEach
+            if (f.isDirectory) collect(f, "$prefix$name/", out)
+            else if (f.isFile && name.matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) out.add(f to "$prefix$name")
         }
     }
-
-    private fun collect(dir: DocumentFile, output: MutableList<DocumentFile>) {
-        dir.listFiles().forEach { file ->
-            if (file.isDirectory) collect(file, output)
-            else if (file.isFile && file.name.orEmpty().matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) output.add(file)
-        }
+    private fun sendTracks(uri: Uri) {
+        try { web.evaluateJavascript("window.onNativeTracks && window.onNativeTracks("+scan(uri).toString()+")", null) }
+        catch (e: Exception) { web.evaluateJavascript("window.onNativeFolderError && window.onNativeFolderError("+JSONObject.quote("読み込みエラー: "+e.message)+")", null) }
     }
-
-    private fun playAll() {
-        val uris = ArrayList(tracks.map { it.uri.toString() })
-        val titles = ArrayList(tracks.map { it.name ?: "Unknown" })
-        val intent = Intent(this, PlaybackService::class.java).apply {
-            action = PlaybackService.ACTION_SET_QUEUE
-            putStringArrayListExtra(PlaybackService.EXTRA_URIS, uris)
-            putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles)
-        }
-        startForegroundService(intent)
-        status.text = "再生を開始しました。画面を消しても再生を続けます。"
+    private fun restoreFolder() {
+        val value = prefs.getString("tree_uri", null)
+        if (value == null) web.evaluateJavascript("document.getElementById('folderStatus').textContent='最初に音楽フォルダを選択してください。'", null)
+        else sendTracks(Uri.parse(value))
     }
-
-    companion object {
-        private const val REQUEST_FOLDER = 41
-        private const val KEY_TREE_URI = "tree_uri"
+    inner class Bridge {
+        @JavascriptInterface fun chooseFolder() { runOnUiThread { chooseFolder() } }
+        @JavascriptInterface fun requestTracks() { runOnUiThread { restoreFolder() } }
+        @JavascriptInterface fun playQueue(json: String, index: Int) {
+            startForegroundService(Intent(this@MainActivity, PlaybackService::class.java).apply {
+                action = PlaybackService.ACTION_SET_QUEUE
+                putExtra(PlaybackService.EXTRA_QUEUE_JSON, json)
+                putExtra(PlaybackService.EXTRA_START_INDEX, index)
+            })
+        }
+        @JavascriptInterface fun togglePlayback() {
+            startService(Intent(this@MainActivity, PlaybackService::class.java).apply { action = PlaybackService.ACTION_TOGGLE })
+        }
+        @JavascriptInterface fun seekTo(seconds: Double) {
+            startService(Intent(this@MainActivity, PlaybackService::class.java).apply {
+                action = PlaybackService.ACTION_SEEK; putExtra("position", (seconds*1000).toLong())
+            })
+        }
+        @JavascriptInterface fun setVolume(v: Float) {
+            startService(Intent(this@MainActivity, PlaybackService::class.java).apply {
+                action = PlaybackService.ACTION_VOLUME; putExtra("volume", v.coerceIn(0f,1f))
+            })
+        }
     }
 }
