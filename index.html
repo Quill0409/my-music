@@ -169,7 +169,7 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 </section>
 <section class="view" id="library">
 <div class="card">
-<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
+<div class="row between" style="flex-wrap:wrap"><div><div class="section-title">MUSIC LIBRARY</div><div class="hint" id="trackCount">曲を選んでください</div><button class="btn" id="shuffleAll">🔀 全曲シャッフル</button></div><div><button class="btn primary" id="folderButton">📁 フォルダを更新</button><button class="btn primary" id="exportAndroidBackup" style="margin-top:10px">Android移行データを書き出す</button></div><input id="folderPicker" type="file" accept="audio/*,.mp3" webkitdirectory directory multiple></div><div class="hint" id="folderStatus" style="margin:8px 0 4px"></div>
 <div id="trackList"><div class="empty">「音楽フォルダを開く」から、最初に File → 音声 を指定してください。</div></div>
 </div>
 
@@ -196,6 +196,28 @@ async function openRememberedFolder(){try{if(!('showDirectoryPicker'in window)){
 function tx(mode='readonly'){return db.transaction(STORE,mode).objectStore(STORE)}
 function saveTrack(t){return new Promise((res,rej)=>{const r=tx('readwrite').put(t);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 function getAll(){return new Promise((res,rej)=>{const r=tx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function exportAndroidBackup(){
+  try{
+    const rows=await getAll();
+    const lyrics=JSON.parse(localStorage.getItem('my-lyrics')||'{}');
+    const payload={
+      format:'my-music-transfer',
+      version:1,
+      exportedAt:new Date().toISOString(),
+      trackCount:rows.length,
+      tracks:rows.map(t=>({
+        id:t.id,path:t.path||'',name:t.name||'',fileName:t.fileName||'',
+        artist:t.artist||'',album:t.album||'',size:t.size||0,lastModified:t.lastModified||0,
+        lyrics:lyrics[t.id]||''
+      })).filter(t=>t.lyrics)
+    };
+    const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='my-music-transfer.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    $('#folderStatus').textContent='移行データを書き出しました。歌詞 '+payload.tracks.length+' 曲分（曲情報 '+rows.length+' 曲）。';
+  }catch(e){alert('移行データを書き出せませんでした：'+(e.message||e))}
+}
 function fmt(n){if(!Number.isFinite(n))return'0:00';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
 function safe(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function decodeTagText(bytes,encoding){
@@ -499,6 +521,7 @@ function updateSeekDisplay(){const duration=audio.duration||0;$('#mainElapsed').
 function syncLyrics(){if(!lyricRows.length||lyricRows.every(l=>l.time===0))return;let idx=-1;for(let i=0;i<lyricRows.length;i++){if(lyricRows[i].time<=audio.currentTime)idx=i;else break}const els=$$('.lyric-line'),mainEls=$$('.main-lyric-line');els.forEach((e,i)=>e.classList.toggle('current',i===idx));mainEls.forEach((e,i)=>e.classList.toggle('current',i===idx));if(idx>=0&&idx!==lastLyricIndex){const centerLine=(container,line)=>{if(!container||!line||container.clientHeight===0)return;const top=container.scrollTop+line.getBoundingClientRect().top-container.getBoundingClientRect().top-(container.clientHeight-line.offsetHeight)/2;container.scrollTo({top,behavior:'smooth'})};centerLine($('#lyricsView'),els[idx]);centerLine($('#mainLyrics'),mainEls[idx]);lastLyricIndex=idx}}
 function $$(s){return [...document.querySelectorAll(s)]}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view))}));
+$('#exportAndroidBackup').addEventListener('click',exportAndroidBackup);
 $('#folderButton').addEventListener('click',async()=>{
   if('showDirectoryPicker' in window){
     await openRememberedFolder();
