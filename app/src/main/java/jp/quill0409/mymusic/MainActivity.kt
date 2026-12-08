@@ -7,9 +7,11 @@ import android.webkit.*
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private val scanExecutor = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("music_folder", MODE_PRIVATE) }
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
@@ -36,6 +38,10 @@ class MainActivity : Activity() {
         }
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
+    }
+    override fun onDestroy() {
+        scanExecutor.shutdownNow()
+        super.onDestroy()
     }
     override fun onStart() {
         super.onStart()
@@ -105,8 +111,23 @@ class MainActivity : Activity() {
         }
     }
     private fun sendTracks(uri: Uri) {
-        try { web.evaluateJavascript("window.onNativeTracks && window.onNativeTracks("+scan(uri).toString()+")", null) }
-        catch (e: Exception) { web.evaluateJavascript("window.onNativeFolderError && window.onNativeFolderError("+JSONObject.quote("読み込みエラー: "+e.message)+")", null) }
+        // 1,600曲以上のメタデータ取得で画面を固めないよう、走査は別スレッドで行う。
+        scanExecutor.execute {
+            try {
+                val json = scan(uri).toString()
+                runOnUiThread {
+                    if (!isFinishing) web.evaluateJavascript(
+                        "window.onNativeTracks && window.onNativeTracks(JSON.parse(" + JSONObject.quote(json) + "))", null
+                    )
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing) web.evaluateJavascript(
+                        "window.onNativeFolderError && window.onNativeFolderError(" + JSONObject.quote("読み込みエラー: " + (e.message ?: "不明なエラー")) + ")", null
+                    )
+                }
+            }
+        }
     }
     private fun restoreFolder() {
         val value = prefs.getString("tree_uri", null)
