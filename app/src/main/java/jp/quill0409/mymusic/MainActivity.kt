@@ -88,7 +88,40 @@ class MainActivity : Activity() {
         val out = JSONArray()
         val root = DocumentFile.fromTreeUri(this, uri) ?: return out
         val files = mutableListOf<Pair<DocumentFile,String>>()
-        collect(root, "", files)
+        val rootItems = try { root.listFiles().toList() } catch (e: Exception) {
+            throw IllegalStateException("フォルダ一覧を取得できません: ${e.message}")
+        }
+        var directoryCount = 0
+        var visitedCount = 0
+        fun walk(dir: DocumentFile, prefix: String) {
+            val children = try { dir.listFiles().toList() } catch (e: Exception) {
+                throw IllegalStateException("「${prefix.ifBlank { "Music" }}」を開けません: ${e.message}")
+            }
+            children.forEach { f ->
+                visitedCount++
+                val name = f.name ?: "(名前なし)"
+                if (f.isDirectory) {
+                    directoryCount++
+                    walk(f, "$prefix$name/")
+                } else if (name.matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) {
+                    files.add(f to "$prefix$name")
+                }
+            }
+        }
+        rootItems.forEach { f ->
+            val name = f.name ?: "(名前なし)"
+            visitedCount++
+            if (f.isDirectory) {
+                directoryCount++
+                walk(f, "$name/")
+            } else if (name.matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) {
+                files.add(f to name)
+            }
+        }
+        if (files.isEmpty()) {
+            val sample = rootItems.take(8).joinToString(" / ") { "${it.name ?: "?"} [dir=${it.isDirectory}, mime=${it.type ?: "?"}]" }
+            throw IllegalStateException("音楽ファイル0曲。選択フォルダ直下=${rootItems.size}件、確認項目=${visitedCount}件、フォルダ=${directoryCount}件。中身: ${sample.ifBlank { "一覧が空です" }}")
+        }
         files.sortedBy { it.second.lowercase() }.forEachIndexed { n, pair ->
             val f = pair.first
             val path = pair.second
