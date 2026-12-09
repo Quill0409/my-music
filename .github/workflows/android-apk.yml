@@ -40,9 +40,18 @@ jobs:
           echo "$ANDROID_SIGNING_BUNDLE" | base64 --decode > "$RUNNER_TEMP/android-signing/signing-bundle.zip"
           cd "$RUNNER_TEMP/android-signing"
           unzip -q signing-bundle.zip
+          set -a
+          . ./signing.env
+          set +a
+          # PKCS12 requires the key password to match the store password.
+          ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
           {
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android-signing/my-music.p12"
-            cat signing.env
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
       - name: Build APK
         run: gradle --no-daemon assembleDebug
