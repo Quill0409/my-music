@@ -157,14 +157,26 @@ class MainActivity : Activity() {
         }
     }
     private fun sendTracks(uri: Uri) {
-        // 1,600曲以上のメタデータ取得で画面を固めないよう、走査は別スレッドで行う。
+        // 読み込み開始を即時表示し、巨大なJSONを一度にWebViewへ渡さない。
+        web.evaluateJavascript("window.onNativeScanStarted && window.onNativeScanStarted()", null)
         scanExecutor.execute {
             try {
-                val json = scan(uri).toString()
+                val rows = scan(uri)
                 runOnUiThread {
-                    if (!isFinishing) web.evaluateJavascript(
-                        "window.onNativeTracks && window.onNativeTracks(JSON.parse(" + JSONObject.quote(json) + "))", null
-                    )
+                    if (isFinishing) return@runOnUiThread
+                    web.evaluateJavascript("window.onNativeTracksStart && window.onNativeTracksStart(${rows.length()})", null)
+                    val chunkSize = 80
+                    var start = 0
+                    while (start < rows.length()) {
+                        val chunk = JSONArray()
+                        for (i in start until minOf(start + chunkSize, rows.length())) chunk.put(rows.getJSONObject(i))
+                        val json = chunk.toString()
+                        web.evaluateJavascript(
+                            "window.onNativeTracksChunk && window.onNativeTracksChunk(JSON.parse(" + JSONObject.quote(json) + "))", null
+                        )
+                        start += chunkSize
+                    }
+                    web.evaluateJavascript("window.onNativeTracksComplete && window.onNativeTracksComplete()", null)
                 }
             } catch (e: Exception) {
                 runOnUiThread {
