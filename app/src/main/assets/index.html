@@ -583,10 +583,15 @@ $('#lrcPicker').addEventListener('change',async e=>{
 $('#saveLyrics').addEventListener('click',()=>{if(!currentId){alert('先に曲を再生してください。');return}loadLyrics($('#lyricsText').value);alert('歌詞を保存しました。')});
 $('#lyricsView').addEventListener('click',e=>{const l=e.target.closest('[data-time]');if(l){if(nativeMode)AndroidMusic.seekTo(Number(l.dataset.time));else audio.currentTime=Number(l.dataset.time)}});
 audio.addEventListener('loadedmetadata',()=>{});
-window.onNativeTracks=function(rows){tracks=rows.map((t,i)=>({...t,id:t.id||((t.path||t.name)+'#'+i)}));renderTracks();$('#trackCount').textContent=tracks.length+'曲';$('#folderStatus').textContent=tracks.length+'曲を読み込みました。フォルダの許可は端末に保存されています。';};
+let nativeTrackBuffer=[];
+window.onNativeScanStarted=function(){nativeTrackBuffer=[];$('#folderStatus').textContent='音楽フォルダを確認しています…';$('#trackCount').textContent='読み込み中';};
+window.onNativeTracksStart=function(total){nativeTrackBuffer=[];$('#folderStatus').textContent=total+'曲を検出。曲情報を読み込んでいます…';$('#trackCount').textContent='0 / '+total+'曲';};
+window.onNativeTracksChunk=function(rows){nativeTrackBuffer.push(...rows);$('#trackCount').textContent=nativeTrackBuffer.length+'曲を読み込み中';};
+window.onNativeTracksComplete=function(){tracks=nativeTrackBuffer.map((t,i)=>({...t,id:t.id||((t.path||t.name)+'#'+i)}));nativeTrackBuffer=[];renderTracks();$('#trackCount').textContent=tracks.length+'曲';$('#folderStatus').textContent=tracks.length+'曲を読み込みました。フォルダの許可は端末に保存されています。';};
+window.onNativeTracks=function(rows){window.onNativeTracksStart(rows.length);window.onNativeTracksChunk(rows);window.onNativeTracksComplete();};
 window.onNativePlaybackUpdate=function(position,duration,playing,index){nativeCurrentTime=position||0;nativeDuration=duration||0;nativePlaying=!!playing;if(Number.isInteger(index)&&index>=0&&index<tracks.length&&index!==nativeCurrentIndex){nativeCurrentIndex=index;const t=nativeQueueTracks[index]||tracks[index];if(t){currentId=t.id;updateNativeTrackUI(t);}}$('#miniPlay').textContent=nativePlaying?'Ⅱ':'▶';$('#mainPlayBtn').textContent=nativePlaying?'Ⅱ':'▶';syncLyrics();updateSeekDisplay();};
 window.onNativeFolderError=function(message){$('#folderStatus').textContent=message;};
 if(nativeMode){AndroidMusic.requestTracks();}
-(async()=>{db=await openDB();const savedTracks=await getAll();if(!nativeMode&&!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderMainLyrics();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});directoryHandle=await loadDirectoryHandle();$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
+(async()=>{db=await openDB();const savedTracks=await getAll();if(!nativeMode&&!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderMainLyrics();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});directoryHandle=await loadDirectoryHandle();if(!nativeMode)$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
 </script>
 </body></html>
