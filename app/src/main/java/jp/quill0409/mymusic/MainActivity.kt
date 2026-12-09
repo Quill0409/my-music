@@ -84,7 +84,7 @@ class MainActivity : Activity() {
             web.evaluateJavascript("window.onNativeFolderError && window.onNativeFolderError("+JSONObject.quote("許可保存エラー: "+e.message)+")", null)
         }
     }
-    private fun scan(uri: Uri): JSONArray {
+    private fun scan(uri: Uri, progress: (String) -> Unit): JSONArray {
         val out = JSONArray()
         val root = DocumentFile.fromTreeUri(this, uri) ?: return out
         val files = mutableListOf<Pair<DocumentFile,String>>()
@@ -99,6 +99,7 @@ class MainActivity : Activity() {
             }
             children.forEach { f ->
                 visitedCount++
+                if (visitedCount % 50 == 0) progress("フォルダ内を確認中… ${visitedCount}項目")
                 val name = f.name ?: "(名前なし)"
                 if (f.isDirectory) {
                     directoryCount++
@@ -118,11 +119,13 @@ class MainActivity : Activity() {
                 files.add(f to name)
             }
         }
+        progress("${files.size}曲を検出。曲情報を読み込み中…")
         if (files.isEmpty()) {
             val sample = rootItems.take(8).joinToString(" / ") { "${it.name ?: "?"} [dir=${it.isDirectory}, mime=${it.type ?: "?"}]" }
             throw IllegalStateException("音楽ファイル0曲。選択フォルダ直下=${rootItems.size}件、確認項目=${visitedCount}件、フォルダ=${directoryCount}件。中身: ${sample.ifBlank { "一覧が空です" }}")
         }
         files.sortedBy { it.second.lowercase() }.forEachIndexed { n, pair ->
+            if (n % 10 == 0) progress("曲情報を確認中… ${n + 1}/${files.size}曲")
             val f = pair.first
             val path = pair.second
             val dirs = path.split("/").dropLast(1).filter { it.isNotBlank() }
@@ -161,7 +164,13 @@ class MainActivity : Activity() {
         web.evaluateJavascript("window.onNativeScanStarted && window.onNativeScanStarted()", null)
         scanExecutor.execute {
             try {
-                val rows = scan(uri)
+                val rows = scan(uri) { message ->
+                    runOnUiThread {
+                        if (!isFinishing) web.evaluateJavascript(
+                            "document.getElementById('folderStatus').textContent=" + JSONObject.quote(message), null
+                        )
+                    }
+                }
                 runOnUiThread {
                     if (isFinishing) return@runOnUiThread
                     web.evaluateJavascript("window.onNativeTracksStart && window.onNativeTracksStart(${rows.length()})", null)
