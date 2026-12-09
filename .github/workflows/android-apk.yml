@@ -30,18 +30,21 @@ jobs:
           gradle-version: '8.9'
       - name: Prepare stable signing key
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_SIGNING_BUNDLE: ${{ secrets.ANDROID_SIGNING_BUNDLE }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            mkdir -p "$RUNNER_TEMP/android-signing"
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/my-music.jks"
+          if [ -z "$ANDROID_SIGNING_BUNDLE" ]; then
+            echo "ANDROID_SIGNING_BUNDLE secret is missing. Add the single signing bundle secret in repository Actions secrets." >&2
+            exit 1
           fi
-      - name: Build debug APK
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && format('{0}/android-signing/my-music.jks', runner.temp) || '' }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          mkdir -p "$RUNNER_TEMP/android-signing"
+          echo "$ANDROID_SIGNING_BUNDLE" | base64 --decode > "$RUNNER_TEMP/android-signing/signing-bundle.zip"
+          cd "$RUNNER_TEMP/android-signing"
+          unzip -q signing-bundle.zip
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android-signing/my-music.p12"
+            cat signing.env
+          } >> "$GITHUB_ENV"
+      - name: Build APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
