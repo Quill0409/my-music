@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         dir.listFiles().forEach { f ->
             val name = f.name ?: return@forEach
             if (f.isDirectory) collect(f, "$prefix$name/", out)
-            else if (f.isFile && name.matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) out.add(f to "$prefix$name")
+            else if (name.matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) out.add(f to "$prefix$name")
         }
     }
     private fun sendTracks(uri: Uri) {
