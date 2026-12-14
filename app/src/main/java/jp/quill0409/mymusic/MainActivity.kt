@@ -132,14 +132,14 @@ class MainActivity : Activity() {
             val fileName = f.name ?: "Unknown.mp3"
             val title = fileName.substringBeforeLast('.', fileName)
             var taggedTitle = title
-            var taggedArtist = if (dirs.size >= 2) dirs[dirs.size-2] else "アーティスト不明"
-            var taggedAlbum = if (dirs.size >= 2) dirs.last() else if (dirs.size == 1) dirs[0] else "アルバム不明"
+            // アーティスト／アルバムはMP3タグではなく、保存フォルダ名を使う。
+            // 例: アーティスト/アルバム/曲.mp3
+            val taggedArtist = dirs.firstOrNull() ?: "アーティスト不明"
+            val taggedAlbum = if (dirs.size >= 2) dirs.last() else "アルバム不明"
             val retriever = android.media.MediaMetadataRetriever()
             try {
                 retriever.setDataSource(this, f.uri)
                 taggedTitle = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE) ?: taggedTitle
-                taggedArtist = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: taggedArtist
-                taggedAlbum = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: taggedAlbum
             } catch (_: Exception) {
             } finally {
                 try { retriever.release() } catch (_: Exception) {}
