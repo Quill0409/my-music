@@ -184,7 +184,7 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 <script>
 const $=s=>document.querySelector(s), audio=$('#audio');
 let db, tracks=[], currentId=null, currentUrl=null, lyricRows=[], lyricFor={}, userSelectedFiles=false, directoryHandle=null, playQueue=[], queueIndex=-1, seekClock=null, lastLyricIndex=-1;
-let nativeMode=!!window.AndroidMusic, nativeCurrentTime=0, nativeDuration=0, nativePlaying=false, nativeCurrentIndex=-1, nativeQueueTracks=[];
+let nativeMode=!!window.AndroidMusic, nativeCurrentTime=0, nativeDuration=0, nativePlaying=false, nativeCurrentIndex=-1, nativeQueueTracks=[], lyricFetchInFlight={};
 const DB='my-music-db', STORE='tracks';
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 const HANDLE_DB='my-music-folder-db';
@@ -478,14 +478,15 @@ function lyricCandidateScore(d,t,duration){
 }
 async function fetchAutoLyrics(){
   const id=currentId;
-  if(!id||audio.readyState<1)return;
-  let checked={};try{checked=JSON.parse(localStorage.getItem('my-lyrics-auto-v3')||'{}')}catch{}
+  if(!id||(!nativeMode&&audio.readyState<1)||lyricFetchInFlight[id])return;
+  let checked={};try{checked=JSON.parse(localStorage.getItem('my-lyrics-auto-v4')||'{}')}catch{}
   if(checked[id])return;
   const t=tracks.find(x=>x.id===id);
   if(!t||!t.name||!t.artist)return;
-  const duration=Math.round(audio.duration||0);
+  const duration=Math.round(nativeMode?nativeDuration:(audio.duration||0));
   if(!duration)return;
   $('#folderStatus').textContent=lyricFor[id]?'歌詞の完全性を確認しています…':'歌詞データベースを検索しています…';
+  lyricFetchInFlight[id]=true;
   try{
     const headers={'Lrclib-Client':'MY-MUSIC/1.0 (https://quill0409.github.io/my-music/)'};
     const params=new URLSearchParams({track_name:t.name,artist_name:t.artist,album_name:t.album||'',duration:String(duration)});
@@ -502,7 +503,7 @@ async function fetchAutoLyrics(){
     const unique=[...new Map(candidates.filter(d=>d&&!d.instrumental&&(d.syncedLyrics||d.plainLyrics)).map(d=>[d.id||((d.trackName||d.name)+'|'+d.artistName+'|'+d.albumName),d])).values()];
     const ranked=unique.map(d=>({data:d,score:lyricCandidateScore(d,t,duration)})).filter(x=>x.score>-900).sort((a,b)=>b.score-a.score);
     const best=ranked[0]?.data;
-    if(!best){checked[id]=true;localStorage.setItem('my-lyrics-auto-v3',JSON.stringify(checked));$('#folderStatus').textContent=lyricFor[id]?'保存済みの歌詞を維持しました。':'この曲の歌詞データは見つかりませんでした。';return}
+    if(!best){checked[id]=true;localStorage.setItem('my-lyrics-auto-v4',JSON.stringify(checked));$('#folderStatus').textContent=lyricFor[id]?'保存済みの歌詞を維持しました。':'この曲の歌詞データは見つかりませんでした。';return}
     const lyricText=best.syncedLyrics||best.plainLyrics;
     const oldText=lyricFor[id]||'';
     const oldRows=lyricLineCount(oldText), newRows=lyricLineCount(lyricText);
@@ -512,6 +513,7 @@ async function fetchAutoLyrics(){
     checked[id]=true;localStorage.setItem('my-lyrics-auto-v3',JSON.stringify(checked));
     $('#folderStatus').textContent=improved?(best.syncedLyrics?'歌詞を再確認し、より完全な同期歌詞に更新しました。':'歌詞を再確認して更新しました。'):'保存済みの歌詞を維持しました。';
   }catch(e){if(id===currentId)$('#folderStatus').textContent='歌詞の自動検索に失敗しました。通信状態を確認してください。'}
+  finally{delete lyricFetchInFlight[id]}
 }
 function renderLyrics(){const v=$('#lyricsView');if(!lyricRows.length){v.innerHTML='<div class="empty">この曲の歌詞はまだありません。</div>';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="lyric-line" data-time="'+l.time+'" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('')}
 function renderMainLyrics(){const v=$('#mainLyrics'),globe=$('#globeVisual');const hasLyrics=lyricRows.length>0;globe.hidden=hasLyrics;v.hidden=!hasLyrics;if(!hasLyrics){v.innerHTML='';return}v.innerHTML=lyricRows.map((l,i)=>'<div class="main-lyric-line" data-index="'+i+'">'+safe(l.text||'♪')+'</div>').join('');syncLyrics()}
@@ -589,7 +591,7 @@ window.onNativeTracksStart=function(total){nativeTrackBuffer=[];$('#folderStatus
 window.onNativeTracksChunk=function(rows){nativeTrackBuffer.push(...rows);$('#trackCount').textContent=nativeTrackBuffer.length+'曲を読み込み中';};
 window.onNativeTracksComplete=function(){tracks=nativeTrackBuffer.map((t,i)=>({...t,id:t.id||((t.path||t.name)+'#'+i)}));nativeTrackBuffer=[];renderTracks();$('#trackCount').textContent=tracks.length+'曲';$('#folderStatus').textContent=tracks.length+'曲を読み込みました。フォルダの許可は端末に保存されています。';};
 window.onNativeTracks=function(rows){window.onNativeTracksStart(rows.length);window.onNativeTracksChunk(rows);window.onNativeTracksComplete();};
-window.onNativePlaybackUpdate=function(position,duration,playing,index){nativeCurrentTime=position||0;nativeDuration=duration||0;nativePlaying=!!playing;if(Number.isInteger(index)&&index>=0&&index<tracks.length&&index!==nativeCurrentIndex){nativeCurrentIndex=index;const t=nativeQueueTracks[index]||tracks[index];if(t){currentId=t.id;updateNativeTrackUI(t);}}$('#miniPlay').textContent=nativePlaying?'Ⅱ':'▶';$('#mainPlayBtn').textContent=nativePlaying?'Ⅱ':'▶';syncLyrics();updateSeekDisplay();};
+window.onNativePlaybackUpdate=function(position,duration,playing,index){nativeCurrentTime=position||0;nativeDuration=duration||0;nativePlaying=!!playing;if(Number.isInteger(index)&&index>=0&&index<tracks.length&&index!==nativeCurrentIndex){nativeCurrentIndex=index;const t=nativeQueueTracks[index]||tracks[index];if(t){currentId=t.id;updateNativeTrackUI(t);}}$('#miniPlay').textContent=nativePlaying?'Ⅱ':'▶';$('#mainPlayBtn').textContent=nativePlaying?'Ⅱ':'▶';syncLyrics();updateSeekDisplay();if(nativeDuration>0)fetchAutoLyrics();};
 window.onNativeFolderError=function(message){$('#folderStatus').textContent=message;};
 if(nativeMode){AndroidMusic.requestTracks();}
 (async()=>{db=await openDB();const savedTracks=await getAll();if(!nativeMode&&!userSelectedFiles)tracks=savedTracks;lyricFor=JSON.parse(localStorage.getItem('my-lyrics')||'{}');renderTracks();renderMainLyrics();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});directoryHandle=await loadDirectoryHandle();if(!nativeMode)$('#folderStatus').textContent=''})().catch(e=>{console.error(e);alert('音楽ライブラリを初期化できませんでした。')});
