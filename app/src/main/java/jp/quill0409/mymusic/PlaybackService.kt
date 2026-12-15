@@ -1,18 +1,26 @@
 package jp.quill0409.mymusic
+
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import org.json.JSONArray
+import java.io.File
+import java.util.concurrent.Executors
 
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    // 大きなキューのファイル読み込み・JSON解析はサービスのメインスレッドで行わない。
+    private val queueExecutor = Executors.newSingleThreadExecutor()
+
     private val tick = object : Runnable {
         override fun run() {
             player?.let { p ->
@@ -26,6 +34,7 @@ class PlaybackService : MediaSessionService() {
             handler.postDelayed(this, 500)
         }
     }
+
     override fun onCreate() {
         super.onCreate()
         val exo = ExoPlayer.Builder(this).build()
@@ -33,39 +42,79 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, exo).build()
         handler.post(tick)
     }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // MediaSessionService の起動処理を先に通し、重い処理は即座に別スレッドへ渡す。
+        val result = super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_SET_QUEUE -> {
                 val queuePath = intent.getStringExtra(EXTRA_QUEUE_FILE)
-                val queueText = if (queuePath != null) java.io.File(queuePath).readText(Charsets.UTF_8) else intent.getStringExtra(EXTRA_QUEUE_JSON).orEmpty()
-                val q = JSONArray(queueText)
-                val index = intent.getIntExtra(EXTRA_START_INDEX, 0)
-                val items = (0 until q.length()).map { n ->
-                    val row = q.getJSONObject(n)
-                    MediaItem.Builder().setUri(row.getString("uri")).setMediaMetadata(
-                        MediaMetadata.Builder().setTitle(row.optString("name","Unknown"))
-                            .setArtist(row.optString("artist","")).setAlbumTitle(row.optString("album","")).build()
-                    ).build()
-                }
-                player?.apply {
-                    setMediaItems(items, index.coerceIn(0,(items.size-1).coerceAtLeast(0)), 0L)
-                    prepare()
-                    if (items.isNotEmpty()) play()
+                val queueText = intent.getStringExtra(EXTRA_QUEUE_JSON).orEmpty()
+                val startIndex = intent.getIntExtra(EXTRA_START_INDEX, 0)
+
+                queueExecutor.execute {
+                    try {
+                        val json = if (queuePath != null) {
+                            File(queuePath).readText(Charsets.UTF_8)
+                        } else {
+                            queueText
+                        }
+                        val q = JSONArray(json)
+                        val items = ArrayList<MediaItem>(q.length())
+                        for (n in 0 until q.length()) {
+                            val row = q.getJSONObject(n)
+                            items.add(
+                                MediaItem.Builder()
+                                    .setUri(row.getString("uri"))
+                                    .setMediaMetadata(
+                                        MediaMetadata.Builder()
+                                            .setTitle(row.optString("name", "Unknown"))
+                                            .setArtist(row.optString("artist", ""))
+                                            .setAlbumTitle(row.optString("album", ""))
+                                            .build()
+                                    )
+                                    .build()
+                            )
+                        }
+
+                        handler.post {
+                            val exo = player ?: return@post
+                            if (items.isEmpty()) {
+                                exo.clearMediaItems()
+                                return@post
+                            }
+                            exo.setMediaItems(
+                                items,
+                                startIndex.coerceIn(0, items.lastIndex),
+                                0L
+                            )
+                            exo.prepare()
+                            exo.play()
+                        }
+                    } catch (e: Exception) {
+                        Log.e("MY_MUSIC", "再生キューの読み込みに失敗", e)
+                    }
                 }
             }
             ACTION_TOGGLE -> player?.let { if (it.isPlaying) it.pause() else it.play() }
-            ACTION_SEEK -> player?.seekTo(intent.getLongExtra("position",0L))
-            ACTION_VOLUME -> player?.volume = intent.getFloatExtra("volume",1f).coerceIn(0f,1f)
+            ACTION_SEEK -> player?.seekTo(intent.getLongExtra("position", 0L))
+            ACTION_VOLUME -> player?.volume = intent.getFloatExtra("volume", 1f).coerceIn(0f, 1f)
         }
-        return super.onStartCommand(intent, flags, startId)
+        return result
     }
+
     override fun onDestroy() {
         handler.removeCallbacks(tick)
-        session?.release(); player?.release()
-        session = null; player = null
+        queueExecutor.shutdownNow()
+        session?.release()
+        player?.release()
+        session = null
+        player = null
         super.onDestroy()
     }
+
     companion object {
         const val ACTION_SET_QUEUE = "jp.quill0409.mymusic.SET_QUEUE"
         const val ACTION_TOGGLE = "jp.quill0409.mymusic.TOGGLE"
