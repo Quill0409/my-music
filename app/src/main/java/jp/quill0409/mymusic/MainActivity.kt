@@ -1,5 +1,10 @@
 package jp.quill0409.mymusic
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.ScrollView
+import android.widget.TextView
 import android.content.*
 import android.net.Uri
 import android.os.Bundle
@@ -24,6 +29,7 @@ class MainActivity : Activity() {
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashRecorder()
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(3,9,22)
         window.navigationBarColor = android.graphics.Color.rgb(3,9,22)
@@ -38,6 +44,53 @@ class MainActivity : Activity() {
         }
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
+        showPreviousCrash()
+    }
+
+    // 予期しないアプリ例外を端末内に記録。音楽ライブラリ等の保存データには触れない。
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val log = buildString {
+                    append("MY MUSIC crash report\\n")
+                    append("Thread: ").append(thread.name).append("\\n")
+                    append("Time: ").append(java.util.Date()).append("\\n\\n")
+                    append(android.util.Log.getStackTraceString(error))
+                }
+                filesDir.resolve("my_music_crash.txt").writeText(log, Charsets.UTF_8)
+            } catch (_: Exception) {}
+            if (previous != null) previous.uncaughtException(thread, error)
+            else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
+        }
+    }
+
+    private fun showPreviousCrash() {
+        val file = filesDir.resolve("my_music_crash.txt")
+        if (!file.exists()) return
+        val report = try { file.readText(Charsets.UTF_8) } catch (_: Exception) { return }
+        if (report.isBlank()) return
+        val view = TextView(this).apply {
+            text = report.take(6000)
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(32, 24, 32, 24)
+        }
+        val scroll = ScrollView(this).apply { addView(view) }
+        AlertDialog.Builder(this)
+            .setTitle("前回の強制終了エラー")
+            .setMessage("原因を調べるため、この内容をコピーして送ってください。")
+            .setView(scroll)
+            .setPositiveButton("エラーをコピー") { _, _ ->
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("MY MUSIC crash report", report))
+                file.delete()
+            }
+            .setNegativeButton("あとで", null)
+            .show()
     }
     override fun onDestroy() {
         scanExecutor.shutdownNow()
