@@ -37,7 +37,9 @@ class PlaybackService : MediaSessionService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_SET_QUEUE -> {
-                val q = JSONArray(intent.getStringExtra(EXTRA_QUEUE_JSON).orEmpty())
+                val queuePath = intent.getStringExtra(EXTRA_QUEUE_FILE)
+                val queueText = if (queuePath != null) java.io.File(queuePath).readText(Charsets.UTF_8) else intent.getStringExtra(EXTRA_QUEUE_JSON).orEmpty()
+                val q = JSONArray(queueText)
                 val index = intent.getIntExtra(EXTRA_START_INDEX, 0)
                 val items = (0 until q.length()).map { n ->
                     val row = q.getJSONObject(n)
@@ -71,6 +73,7 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_VOLUME = "jp.quill0409.mymusic.VOLUME"
         const val ACTION_PROGRESS = "jp.quill0409.mymusic.PROGRESS"
         const val EXTRA_QUEUE_JSON = "queue_json"
+        const val EXTRA_QUEUE_FILE = "queue_file"
         const val EXTRA_START_INDEX = "start_index"
     }
 }
