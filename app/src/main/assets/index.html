@@ -510,7 +510,7 @@ async function fetchAutoLyrics(){
     const oldStart=lyricStartTime(oldText), newStart=lyricStartTime(lyricText);
     const improved=!oldText||newRows>oldRows+1||(newRows>=oldRows-1&&oldStart>newStart+8);
     if(improved)saveLyricsForTrack(id,lyricText);
-    checked[id]=true;localStorage.setItem('my-lyrics-auto-v3',JSON.stringify(checked));
+    checked[id]=true;localStorage.setItem('my-lyrics-auto-v4',JSON.stringify(checked));
     $('#folderStatus').textContent=improved?(best.syncedLyrics?'歌詞を再確認し、より完全な同期歌詞に更新しました。':'歌詞を再確認して更新しました。'):'保存済みの歌詞を維持しました。';
   }catch(e){if(id===currentId)$('#folderStatus').textContent='歌詞の自動検索に失敗しました。通信状態を確認してください。'}
   finally{delete lyricFetchInFlight[id]}
