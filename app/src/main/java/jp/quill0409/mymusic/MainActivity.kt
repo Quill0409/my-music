@@ -159,8 +159,23 @@ class MainActivity : Activity() {
             else if (name.matches(Regex("(?i).+\\.(mp3|m4a|aac|wav|flac|ogg)$"))) out.add(f to "$prefix$name")
         }
     }
+    private fun deliverTracks(rows: JSONArray) {
+        if (isFinishing) return
+        web.evaluateJavascript("window.onNativeTracksStart && window.onNativeTracksStart(${rows.length()})", null)
+        val chunkSize = 80
+        var start = 0
+        while (start < rows.length()) {
+            val chunk = JSONArray()
+            for (i in start until minOf(start + chunkSize, rows.length())) chunk.put(rows.getJSONObject(i))
+            val json = chunk.toString()
+            web.evaluateJavascript(
+                "window.onNativeTracksChunk && window.onNativeTracksChunk(JSON.parse(" + JSONObject.quote(json) + "))", null
+            )
+            start += chunkSize
+        }
+        web.evaluateJavascript("window.onNativeTracksComplete && window.onNativeTracksComplete()", null)
+    }
     private fun sendTracks(uri: Uri) {
-        // 読み込み開始を即時表示し、巨大なJSONを一度にWebViewへ渡さない。
         web.evaluateJavascript("window.onNativeScanStarted && window.onNativeScanStarted()", null)
         scanExecutor.execute {
             try {
@@ -171,22 +186,9 @@ class MainActivity : Activity() {
                         )
                     }
                 }
-                runOnUiThread {
-                    if (isFinishing) return@runOnUiThread
-                    web.evaluateJavascript("window.onNativeTracksStart && window.onNativeTracksStart(${rows.length()})", null)
-                    val chunkSize = 80
-                    var start = 0
-                    while (start < rows.length()) {
-                        val chunk = JSONArray()
-                        for (i in start until minOf(start + chunkSize, rows.length())) chunk.put(rows.getJSONObject(i))
-                        val json = chunk.toString()
-                        web.evaluateJavascript(
-                            "window.onNativeTracksChunk && window.onNativeTracksChunk(JSON.parse(" + JSONObject.quote(json) + "))", null
-                        )
-                        start += chunkSize
-                    }
-                    web.evaluateJavascript("window.onNativeTracksComplete && window.onNativeTracksComplete()", null)
-                }
+                // 最後に正常取得した一覧を端末内へ保存。次回起動時は再スキャンしない。
+                filesDir.resolve("native_tracks.json").writeText(rows.toString(), Charsets.UTF_8)
+                runOnUiThread { deliverTracks(rows) }
             } catch (e: Exception) {
                 runOnUiThread {
                     if (!isFinishing) web.evaluateJavascript(
@@ -197,6 +199,14 @@ class MainActivity : Activity() {
         }
     }
     private fun restoreFolder() {
+        val cached = filesDir.resolve("native_tracks.json")
+        if (cached.exists()) {
+            try {
+                web.evaluateJavascript("window.onNativeScanStarted && window.onNativeScanStarted()", null)
+                deliverTracks(JSONArray(cached.readText(Charsets.UTF_8)))
+                return
+            } catch (_: Exception) { /* 壊れたキャッシュならフォルダを再走査 */ }
+        }
         val value = prefs.getString("tree_uri", null)
         if (value == null) web.evaluateJavascript("document.getElementById('folderStatus').textContent='最初に音楽フォルダを選択してください。'", null)
         else sendTracks(Uri.parse(value))
@@ -214,9 +224,12 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface fun playQueue(json: String, index: Int) {
+            // 大きな再生キューをIntent(Binder)へ載せず、アプリ内部ファイル経由で渡す。
+            val queueFile = filesDir.resolve("play_queue.json")
+            queueFile.writeText(json, Charsets.UTF_8)
             startForegroundService(Intent(this@MainActivity, PlaybackService::class.java).apply {
                 action = PlaybackService.ACTION_SET_QUEUE
-                putExtra(PlaybackService.EXTRA_QUEUE_JSON, json)
+                putExtra(PlaybackService.EXTRA_QUEUE_FILE, queueFile.absolutePath)
                 putExtra(PlaybackService.EXTRA_START_INDEX, index)
             })
         }
