@@ -100,7 +100,10 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
   .globe-visual{display:block!important;height:35vh;min-height:125px;max-height:210px;gap:0;margin:0}
   .scene-slime{transform:translateX(-50%) scale(.72)}
   
-  .main-lyrics{display:none!important}
+  .main-lyrics{display:none!important;height:26vh;min-height:88px;max-height:155px;padding:4px 6px;margin:0;gap:3px;mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent)}
+  .main-lyrics:not([hidden]){display:flex!important}
+  .main-lyric-line{font-size:11px;line-height:1.35}
+  .main-lyric-line.current{font-size:13px}
   .player-title{font-size:clamp(14px,4.3vw,18px);margin:3px 0 0;line-height:1.25}
   .player-subtitle{font-size:11px;margin:0}
   .player-album,.volume-row{display:none!important}
@@ -546,7 +549,20 @@ $('#prevBtn').addEventListener('click',()=>move(-1));$('#nextBtn').addEventListe
 $('#mainPrevBtn').addEventListener('click',()=>move(-1));$('#mainNextBtn').addEventListener('click',()=>move(1));
 $('#mainPlayBtn').addEventListener('click',()=>$('#miniPlay').click());
 $('#heroShuffleBtn').addEventListener('click',()=>startShuffle(tracks,'全曲'));
-$('#openLyricsBtn').addEventListener('click',()=>document.querySelector('[data-view="lyrics"]').click());
+$('#openLyricsBtn').addEventListener('click',()=>{
+  const compact=window.matchMedia('(max-width:500px) and (min-aspect-ratio:4/5) and (max-height:800px)').matches;
+  if(compact){
+    const lyrics=$('#mainLyrics'),scene=$('#globeVisual');
+    if(lyrics.hidden){
+      if(!lyricRows.length)lyrics.innerHTML='<div class="empty">この曲の歌詞はまだありません。</div>';
+      lyrics.hidden=false;scene.hidden=true;
+    }else{
+      lyrics.hidden=true;scene.hidden=false;
+    }
+  }else{
+    document.querySelector('[data-view="lyrics"]').click();
+  }
+});
 $('#mainSeek').addEventListener('input',e=>{if(nativeMode){if(nativeDuration)AndroidMusic.seekTo((Number(e.target.value)/1000)*nativeDuration);return;}if(audio.duration)audio.currentTime=(Number(e.target.value)/1000)*audio.duration});
 $('#volumeControl').addEventListener('input',e=>{if(nativeMode){AndroidMusic.setVolume(Number(e.target.value));return;}audio.volume=Number(e.target.value)});
 audio.addEventListener('ended',()=>move(1));
