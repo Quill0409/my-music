@@ -150,6 +150,12 @@ class PlaybackService : MediaSessionService() {
         return result
     }
 
+    // アプリ画面をスワイプで閉じても、再生サービスとMediaSessionを維持する。
+    // イヤホンの再生ボタンから一時停止位置の続きを再開できるようにする。
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // 再生サービスはMediaSessionが不要になるまで維持する。
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         queueExecutor.shutdownNow()
