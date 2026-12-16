@@ -57,6 +57,10 @@ class MusicWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.widgetPlay, fg)
             views.setTextColor(R.id.widgetNext, fg)
             views.setTextColor(R.id.widgetShuffle, if (shuffle) android.graphics.Color.rgb(55, 135, 245) else fg)
+            val buttonRipple = if (light) R.drawable.widget_button_ripple_light else R.drawable.widget_button_ripple_dark
+            listOf(R.id.widgetPrevious, R.id.widgetPlay, R.id.widgetNext, R.id.widgetShuffle).forEach { viewId ->
+                views.setInt(viewId, "setBackgroundResource", buttonRipple)
+            }
             views.setTextViewText(R.id.widgetArtist, artist.ifBlank { "MY MUSIC" })
             views.setTextViewText(R.id.widgetAlbum, album)
             views.setTextViewText(R.id.widgetTitle, title.ifBlank { "曲を選択してください" })
