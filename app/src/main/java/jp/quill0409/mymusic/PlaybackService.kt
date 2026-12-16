@@ -28,9 +28,22 @@ class PlaybackService : MediaSessionService() {
     // 大きなキューのファイル読み込み・JSON解析はサービスのメインスレッドで行わない。
     private val queueExecutor = Executors.newSingleThreadExecutor()
 
+    private var widgetTick = 0
     private val tick = object : Runnable {
         override fun run() {
             player?.let { p ->
+                widgetTick++
+                if (widgetTick % 4 == 0) {
+                    val metadata = p.currentMediaItem?.mediaMetadata
+                    MusicWidgetProvider.updateAll(
+                        this@PlaybackService,
+                        metadata?.title?.toString().orEmpty(),
+                        metadata?.artist?.toString().orEmpty(),
+                        metadata?.albumTitle?.toString().orEmpty(),
+                        p.isPlaying,
+                        p.shuffleModeEnabled
+                    )
+                }
                 sendBroadcast(Intent(ACTION_PROGRESS).setPackage(packageName).apply {
                     putExtra("position", p.currentPosition)
                     putExtra("duration", if (p.duration > 0) p.duration else 0L)
@@ -144,6 +157,18 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             ACTION_TOGGLE -> player?.let { if (it.isPlaying) it.pause() else it.play() }
+            ACTION_PREVIOUS -> player?.seekToPreviousMediaItem()
+            ACTION_NEXT -> player?.seekToNextMediaItem()
+            ACTION_SHUFFLE -> player?.let {
+                it.shuffleModeEnabled = !it.shuffleModeEnabled
+                val metadata = it.currentMediaItem?.mediaMetadata
+                MusicWidgetProvider.updateAll(
+                    this, metadata?.title?.toString().orEmpty(),
+                    metadata?.artist?.toString().orEmpty(),
+                    metadata?.albumTitle?.toString().orEmpty(),
+                    it.isPlaying, it.shuffleModeEnabled
+                )
+            }
             ACTION_SEEK -> player?.seekTo(intent.getLongExtra("position", 0L))
             ACTION_VOLUME -> player?.volume = intent.getFloatExtra("volume", 1f).coerceIn(0f, 1f)
         }
@@ -169,6 +194,9 @@ class PlaybackService : MediaSessionService() {
     companion object {
         const val ACTION_SET_QUEUE = "jp.quill0409.mymusic.SET_QUEUE"
         const val ACTION_TOGGLE = "jp.quill0409.mymusic.TOGGLE"
+        const val ACTION_PREVIOUS = "jp.quill0409.mymusic.PREVIOUS"
+        const val ACTION_NEXT = "jp.quill0409.mymusic.NEXT"
+        const val ACTION_SHUFFLE = "jp.quill0409.mymusic.SHUFFLE"
         const val ACTION_SEEK = "jp.quill0409.mymusic.SEEK"
         const val ACTION_VOLUME = "jp.quill0409.mymusic.VOLUME"
         const val ACTION_PROGRESS = "jp.quill0409.mymusic.PROGRESS"
