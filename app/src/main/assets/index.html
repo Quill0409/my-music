@@ -136,8 +136,8 @@ body{background:radial-gradient(ellipse at 28% 12%,#35245f 0,transparent 35%),ra
 
 /* Full-screen playback wallpaper (original uploaded artwork) */
 #player{position:relative;isolation:isolate;min-height:calc(100dvh - 76px)}
-#player::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#02081755 0%,#02081755 38%,#020817c9 100%),url("./file_000000000634820988b0dbd925cecd12.png") center 54%/cover no-repeat}
-#player .hero-player{background:linear-gradient(180deg,#07152bc9 0%,#07152b9c 100%);backdrop-filter:blur(2px);border-color:#75baff35}
+#player::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#02081718 0%,#02081722 38%,#02081770 100%),url("./file_000000000634820988b0dbd925cecd12.png") center 54%/cover no-repeat}
+#player .hero-player{background:linear-gradient(180deg,#07152b45 0%,#07152b35 100%);backdrop-filter:blur(0);border-color:#75baff20;box-shadow:0 8px 24px #0002,inset 0 1px #ffffff08}
 #player .globe-visual{background:transparent;box-shadow:none;border:0}
 #player .globe-visual:before{display:none}
 </style>
@@ -152,7 +152,7 @@ body{background:radial-gradient(ellipse at 28% 12%,#35245f 0,transparent 35%),ra
 </nav>
 <section class="view active" id="player">
 <div class="card hero-player">
-<div class="section-title" style="text-align:center">NOW PLAYING</div>
+
 <div class="globe-visual" id="globeVisual" aria-label="星空と湖の背景"></div>
 <div class="main-lyrics" id="mainLyrics" hidden></div>
 <div class="player-title" id="mainTitle">曲が選択されていません</div>
