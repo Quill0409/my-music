@@ -280,6 +280,8 @@ class MainActivity : Activity() {
             // 大きな再生キューをIntent(Binder)へ載せず、アプリ内部ファイル経由で渡す。
             val queueFile = filesDir.resolve("play_queue.json")
             queueFile.writeText(json, Charsets.UTF_8)
+            getSharedPreferences("music_folder", MODE_PRIVATE)
+                .edit().putInt("widget_queue_index", index).apply()
             startForegroundService(Intent(this@MainActivity, PlaybackService::class.java).apply {
                 action = PlaybackService.ACTION_SET_QUEUE
                 putExtra(PlaybackService.EXTRA_QUEUE_FILE, queueFile.absolutePath)
