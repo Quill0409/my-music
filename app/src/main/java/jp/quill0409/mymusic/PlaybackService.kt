@@ -156,7 +156,15 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
             }
-            ACTION_TOGGLE -> player?.let { if (it.isPlaying) it.pause() else it.play() }
+            ACTION_TOGGLE -> player?.let { exo ->
+                if (exo.currentMediaItem == null) {
+                    restoreSavedQueueAndPlay()
+                } else if (exo.isPlaying) {
+                    exo.pause()
+                } else {
+                    exo.play()
+                }
+            }
             ACTION_PREVIOUS -> player?.seekToPreviousMediaItem()
             ACTION_NEXT -> player?.seekToNextMediaItem()
             ACTION_SHUFFLE -> player?.let {
@@ -173,6 +181,45 @@ class PlaybackService : MediaSessionService() {
             ACTION_VOLUME -> player?.volume = intent.getFloatExtra("volume", 1f).coerceIn(0f, 1f)
         }
         return result
+    }
+
+    // アプリを起動していない状態でウィジェットの再生を押した場合、
+    // 最後に保存したキューを復元してその曲から再生する。
+    private fun restoreSavedQueueAndPlay() {
+        val queueFile = filesDir.resolve("play_queue.json")
+        if (!queueFile.exists()) return
+        val startIndex = getSharedPreferences("music_folder", MODE_PRIVATE)
+            .getInt("widget_queue_index", 0)
+        queueExecutor.execute {
+            try {
+                val q = JSONArray(queueFile.readText(Charsets.UTF_8))
+                val items = ArrayList<MediaItem>(q.length())
+                for (n in 0 until q.length()) {
+                    val row = q.getJSONObject(n)
+                    items.add(
+                        MediaItem.Builder()
+                            .setUri(row.getString("uri"))
+                            .setMediaMetadata(
+                                MediaMetadata.Builder()
+                                    .setTitle(row.optString("name", "Unknown"))
+                                    .setArtist(row.optString("artist", ""))
+                                    .setAlbumTitle(row.optString("album", ""))
+                                    .build()
+                            )
+                            .build()
+                    )
+                }
+                handler.post {
+                    val exo = player ?: return@post
+                    if (items.isEmpty()) return@post
+                    exo.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
+                    exo.prepare()
+                    exo.play()
+                }
+            } catch (e: Exception) {
+                Log.e("MY_MUSIC", "保存済み再生キューの復元に失敗", e)
+            }
+        }
     }
 
     // アプリ画面をスワイプで閉じても、再生サービスとMediaSessionを維持する。
