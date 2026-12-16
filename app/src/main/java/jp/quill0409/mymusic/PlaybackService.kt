@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.ExoPlayer
@@ -72,7 +74,15 @@ class PlaybackService : MediaSessionService() {
             startForeground(42, notification)
         }
 
-        val exo = ExoPlayer.Builder(this).build()
+        // 他の音声アプリが音声フォーカスを取得したら、ExoPlayer側で一時停止する。
+        // Bluetooth/ヘッドセットのメディアキーはMediaSessionが受け付ける。
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+        val exo = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, true)
+            .build()
         player = exo
         session = MediaSession.Builder(this, exo).build()
         handler.post(tick)
