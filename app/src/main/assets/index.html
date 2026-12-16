@@ -119,6 +119,7 @@ footer.player{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom));lef
 /* Starry lake scene inspired by the selected wallpaper */
 body{background:radial-gradient(ellipse at 28% 12%,#35245f 0,transparent 35%),radial-gradient(ellipse at 75% 38%,#0b3670 0,transparent 46%),linear-gradient(180deg,#020719 0%,#07142d 58%,#020713 100%)}
 .globe-visual{height:40vh;min-height:245px;max-height:410px;width:100%;overflow:hidden;border-radius:20px;margin:0 auto 12px;background:#030a1d;box-shadow:inset 0 0 55px #020615,0 12px 35px #0008}
+.globe-visual .playback-art{display:block;width:100%;height:100%;object-fit:cover;object-position:center;border-radius:inherit}
 .night-scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#02091d 0%,#091d43 48%,#f2a5a0 61%,#081a39 64%,#020817 100%)}
 .scene-stars{position:absolute;inset:0 0 30%;background-image:radial-gradient(1px 1px at 8% 12%,#fff 98%,transparent),radial-gradient(1px 1px at 21% 24%,#b9d8ff 98%,transparent),radial-gradient(2px 2px at 38% 10%,#fff 98%,transparent),radial-gradient(1px 1px at 58% 19%,#fff 98%,transparent),radial-gradient(1px 1px at 76% 8%,#d8e8ff 98%,transparent),radial-gradient(2px 2px at 89% 28%,#fff 98%,transparent),radial-gradient(1px 1px at 67% 42%,#fff 98%,transparent),radial-gradient(1px 1px at 14% 48%,#fff 98%,transparent),radial-gradient(1px 1px at 48% 57%,#d9e7ff 98%,transparent),radial-gradient(2px 2px at 92% 58%,#fff 98%,transparent),radial-gradient(1px 1px at 29% 66%,#fff 98%,transparent),radial-gradient(1px 1px at 55% 77%,#fff 98%,transparent),radial-gradient(1px 1px at 6% 83%,#c9ddff 98%,transparent);background-size:100% 100%;opacity:.95}
 .scene-milkyway{position:absolute;left:4%;top:-25%;height:105%;width:42%;transform:rotate(25deg);background:linear-gradient(90deg,transparent,#6653b955 24%,#d5b5ff99 42%,#fff0d7bb 52%,#7661d977 70%,transparent);filter:blur(17px);border-radius:50%;opacity:.95}
@@ -146,13 +147,7 @@ body{background:radial-gradient(ellipse at 28% 12%,#35245f 0,transparent 35%),ra
 <div class="card hero-player">
 <div class="section-title" style="text-align:center">NOW PLAYING</div>
 <div class="globe-visual" id="globeVisual" aria-label="星空と湖の風景">
-  <div class="night-scene">
-    <div class="scene-milkyway"></div>
-    <div class="scene-stars"></div>
-    <div class="scene-mountains"></div>
-    <div class="scene-lake"></div>
-    <div class="scene-slime"><span></span><i></i><b></b></div>
-  </div>
+  <img class="playback-art" src="./file_000000000634820988b0dbd925cecd12.png" alt="星空と湖、青いスライム">
 </div>
 <div class="main-lyrics" id="mainLyrics" hidden></div>
 <div class="player-title" id="mainTitle">曲が選択されていません</div>
