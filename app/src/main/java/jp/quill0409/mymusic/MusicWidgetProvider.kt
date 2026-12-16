@@ -24,7 +24,12 @@ class MusicWidgetProvider : AppWidgetProvider() {
             ACTION_SHUFFLE -> PlaybackService.ACTION_SHUFFLE
             else -> return
         }
-        context.startService(Intent(context, PlaybackService::class.java).setAction(serviceAction))
+        val serviceIntent = Intent(context, PlaybackService::class.java).setAction(serviceAction)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            context.startForegroundService(serviceIntent)
+        } else {
+            context.startService(serviceIntent)
+        }
     }
 
     companion object {
@@ -70,6 +75,16 @@ class MusicWidgetProvider : AppWidgetProvider() {
             bind(context, views, id, R.id.widgetPlay, ACTION_TOGGLE, 2)
             bind(context, views, id, R.id.widgetNext, ACTION_NEXT, 3)
             bind(context, views, id, R.id.widgetShuffle, ACTION_SHUFFLE, 4)
+            // 曲情報・余白部分のタップでアプリを開く。
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (launch != null) {
+                val openApp = PendingIntent.getActivity(
+                    context, id * 10 + 9, launch,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.widgetRoot, openApp)
+            }
             manager.updateAppWidget(id, views)
         }
 
