@@ -133,6 +133,13 @@ body{background:radial-gradient(ellipse at 28% 12%,#35245f 0,transparent 35%),ra
 .scene-slime i,.scene-slime b{position:absolute;bottom:1px;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff,#6fb8ff 55%,#14264a);box-shadow:0 0 9px #8acfff}
 .scene-slime i{left:-23px}.scene-slime b{right:-23px}
 
+
+/* Full-screen playback wallpaper (original uploaded artwork) */
+#player{position:relative;isolation:isolate;min-height:calc(100dvh - 76px)}
+#player::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#02081755 0%,#02081755 38%,#020817c9 100%),url("./file_000000000634820988b0dbd925cecd12.png") center 54%/cover no-repeat}
+#player .hero-player{background:linear-gradient(180deg,#07152bc9 0%,#07152b9c 100%);backdrop-filter:blur(2px);border-color:#75baff35}
+#player .globe-visual{background:transparent;box-shadow:none;border:0}
+#player .globe-visual:before{display:none}
 </style>
 </head>
 <body>
@@ -146,9 +153,7 @@ body{background:radial-gradient(ellipse at 28% 12%,#35245f 0,transparent 35%),ra
 <section class="view active" id="player">
 <div class="card hero-player">
 <div class="section-title" style="text-align:center">NOW PLAYING</div>
-<div class="globe-visual" id="globeVisual" aria-label="星空と湖の風景">
-  <img class="playback-art" src="./file_000000000634820988b0dbd925cecd12.png" alt="星空と湖、青いスライム">
-</div>
+<div class="globe-visual" id="globeVisual" aria-label="星空と湖の背景"></div>
 <div class="main-lyrics" id="mainLyrics" hidden></div>
 <div class="player-title" id="mainTitle">曲が選択されていません</div>
 <p class="player-subtitle" id="mainArtist">アーティスト</p>
